@@ -107,6 +107,7 @@ class App:
         pane.add(self.tree, stretch="always")
         pane.add(self.detail, height=230)
         nb.add(pane, text="Reachable from the internet")
+        self.outbound = self.text_tab("Outbound (AI)")
         self.managed = self.text_tab("Managed AI services")
         self.warn = self.text_tab("Unknown and warnings")
         lim = self.text_tab("What it can and cannot tell")
@@ -182,7 +183,7 @@ class App:
             st = "unknown" if f.status == "blocked" else f.status
             iid = self.tree.insert("", "end", tags=(st,), values=(
                 st.upper(), ai.KINDS[f.ai] if getattr(f, "ai", None) else "", f.entry,
-                getattr(f, "target_name", "") or "(cannot be decided)", getattr(f, "ports", ""), getattr(f, "sources", "")))
+                getattr(f, "asset_name", "") or getattr(f, "target_name", "") or "(cannot be decided)", getattr(f, "ports", ""), getattr(f, "sources", "")))
             self.rows[iid] = f
         kids = self.tree.get_children()
         if kids:
@@ -195,10 +196,25 @@ class App:
                       (f"{m.get('name')}", "h"), f"   {m.get('service')}\n   reachable from: {m.get('from')}\n",
                       ("   " + "; ".join(m.get("reasons") or []) + "\n\n", "m")]
         self.put(self.managed, *(parts or [("No managed AI services in this export.", "m")]))
+        from . import egress
+        eg = egress.get(topo, regions)
+        out = [("Where AI workloads can send data. If one is tricked (for example by prompt injection), "
+                "this is where it could send your data.\n\n", "m")]
+        tag = {"anywhere": "bad", "limited": "amb", "named": "amb", "unknown": "h", "none": "h"}
+        for x in [x for x in eg if x.ai]:
+            how = f" via {', '.join(x.how)}" if x.how else ""
+            out += [(f"{x.word.upper():<10}", tag[x.word]), (x.name, "h"), f"  ({x.ip})\n   {x.text}{how}\n"]
+            out += [f"   firewall {n['firewall']} also allows these names on {n['ports']}: {', '.join(n['names'][:8])}\n"
+                    for n in x.named]
+            out.append("\n")
+        others = sorted({x.name for x in eg if not x.ai and x.word == "anywhere"})
+        if others:
+            out.append((f"{len(others)} other servers can reach any website: {', '.join(others[:20])}\n", "m"))
+        self.put(self.outbound, *(out if len(out) > 1 else [("No AI workloads with outbound paths in this export.", "m")]))
         self.put(self.warn, ("Paths that end inside something ReachSight cannot see (marked UNKNOWN, never safe)\n", "h"),
                  *[f"  {f.entry}: {'; '.join(f.unknown)}\n" for f in unknown] or [("  none\n", "m")],
                  ("\nWhat could not be modelled exactly\n", "h"), *[f"  - {w}\n" for w in warnings] or [("  none\n", "m")])
-        self.status.set(f"Read {label or ', '.join(paths)}. Offline: nothing was sent anywhere.")
+        self.status.set(findings.summary_text(findings.summary(topo, regions, fs)).replace("->", "\u2192"))
 
     def show(self, _=None):
         sel = self.tree.selection()
@@ -213,6 +229,8 @@ class App:
                  f"Ports {f.ports} ({'/'.join(f.protocols)}) from {f.sources}\n"]
         if f.ai:
             parts.append((f"Why AI ({f.ai_strength} signal): {'; '.join(f.ai_reasons)}\n", "m"))
+        if getattr(f, "fix", None):
+            parts += [("\nFix\n", "h"), findings.fix_text(f.fix) + "\n"]
         parts.append(("\nEvery gate on the way, in order:\n", "h"))
         parts += [f"  {i + 1:>2}. {findings.describe(p)}\n" for i, p in enumerate(f.path)]
         self.put(self.detail, *parts)
