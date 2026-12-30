@@ -1,4 +1,4 @@
-"""AWS → ReachSight model. Reads the JSON written by export/aws_export.py (EC2 / ELBv2 describe output).
+"""AWS → ReachSight model. Reads the JSON written by reachsight export aws (EC2 / ELBv2 describe output).
 
 AWS rules applied here (sources in docs/DESIGN.md section 8):
 - a public IP only works if the subnet's route table sends replies to an internet gateway (return check);

@@ -1,4 +1,4 @@
-"""Azure → ReachSight model. Reads ARM resource JSON (from export/azure_export.py, Resource Graph, or a
+"""Azure → ReachSight model. Reads ARM resource JSON (from reachsight export azure, Resource Graph, or a
 saved list) and writes the cloud-neutral model of docs/SEMANTICS.md.
 
 Every Azure-specific rule lives here, each with its source in docs/DESIGN.md section 8. Anything that

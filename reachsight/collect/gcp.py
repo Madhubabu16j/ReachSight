@@ -1,4 +1,4 @@
-"""Google Cloud → ReachSight model. Reads the JSON written by export/gcp_export.py (gcloud list output).
+"""Google Cloud → ReachSight model. Reads the JSON written by reachsight export gcp (gcloud list output).
 
 Google rules applied here (sources in docs/DESIGN.md section 8):
 - VPC firewall rules: lowest priority number wins, deny beats allow at equal priority, implied deny ingress;

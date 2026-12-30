@@ -1,7 +1,7 @@
 """Read-only AWS export for ReachSight.
 
     aws sso login            (or any profile with ViewOnlyAccess / SecurityAudit)
-    python export/aws_export.py --out aws-export --region eu-west-1 [--region ...] [--profile p]
+    reachsight export aws --out aws-export --region eu-west-1 [--region ...] [--profile p]
 
 Uses only AWS CLI `describe-*` / `get-*` / `search-*` calls. Changes nothing, sends nothing anywhere except
 to AWS's own API. The folder it writes is all ReachSight needs; analysis then runs offline.
@@ -44,7 +44,7 @@ def aws(args, profile):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="reachsight export aws", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
     ap.add_argument("--region", action="append", required=True)
     ap.add_argument("--profile")

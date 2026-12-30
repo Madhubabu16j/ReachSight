@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reachsight"
+dynamic = ["version"]
+description = "Which servers, and which AI, can the internet really reach? Offline attack path analysis for AWS, Azure and Google Cloud."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Madhu Babu K"}]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["cloud security", "attack path", "network exposure", "AI security", "AWS", "Azure", "Google Cloud"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Security",
+    "Environment :: Console",
+    "Environment :: X11 Applications",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: MacOS X",
+]
+
+[project.urls]
+Homepage = "https://github.com/Madhubabu16j/ReachSight"
+
+[project.scripts]
+reachsight = "reachsight.__main__:main"
+
+[project.gui-scripts]
+reachsight-app = "reachsight.gui:main"
+
+[tool.setuptools]
+packages = ["reachsight", "reachsight.collect", "reachsight.export"]
+
+[tool.setuptools.dynamic]
+version = {attr = "reachsight.__version__"}
+
+[tool.setuptools.package-data]
+reachsight = ["logo.png", "demo/*/*.json"]

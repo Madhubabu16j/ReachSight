@@ -60,11 +60,20 @@ def main(argv=None):
     ak.add_argument("paths", nargs="+", metavar="EXPORT", help="exports, then the question as the last argument")
     ak.add_argument("--model", help="Ollama model name (default: the first one installed)")
     sp.add_parser("gui", help="open the app")
+    ex = sp.add_parser("export", help="read-only export with your own cloud login (aws, azure or gcp)", add_help=False)
+    ex.add_argument("cloud", choices=["aws", "azure", "gcp"])
+    ex.add_argument("rest", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
 
     if a.cmd in (None, "gui"):
+        if a.cmd is None and getattr(sys, "frozen", False) and sys.platform == "win32":
+            import ctypes  # double-clicked Windows program: let the empty console window go
+            ctypes.windll.kernel32.FreeConsole()
         from . import gui
         return gui.main()
+    if a.cmd == "export":
+        import importlib
+        return importlib.import_module(f".export.{a.cloud}", __package__).main(a.rest) or 0
 
     from .collect import CollectError
     paths = load.demo_paths() if a.cmd == "demo" else a.paths

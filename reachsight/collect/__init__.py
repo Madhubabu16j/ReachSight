@@ -1,4 +1,4 @@
-"""Cloud translators: Azure, AWS and Google Cloud exports → the ReachSight model."""
+"""Cloud translators: AWS, Azure and Google Cloud exports → the ReachSight model."""
 import functools
 
 

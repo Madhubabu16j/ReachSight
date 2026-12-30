@@ -1,7 +1,7 @@
 """Read-only Google Cloud export for ReachSight.
 
     gcloud auth login
-    python export/gcp_export.py --out gcp-export --project my-host-project [--project ...] [--organization 1234]
+    reachsight export gcp --out gcp-export --project my-host-project [--project ...] [--organization 1234]
 
 Uses only `gcloud ... list` / `describe` calls. Needs Viewer or Compute Network Viewer (and, for
 hierarchical firewall policies, Organization-level Firewall Policy Viewer). Changes nothing, sends nothing
@@ -45,7 +45,7 @@ def gcloud(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="reachsight export gcp", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
     ap.add_argument("--project", action="append", required=True)
     ap.add_argument("--organization", help="organization id, to read hierarchical firewall policies")

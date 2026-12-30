@@ -2,7 +2,7 @@
 
 This file is the single source of truth for what the engine computes. The engine
 (`reachsight/engine.py`) and the independent reference evaluator (`tests/reference_eval.py`) are both
-written from this file and share no code. Cloud collectors translate Azure, AWS and Google Cloud into this
+written from this file and share no code. Cloud collectors translate AWS, Azure and Google Cloud into this
 format; every cloud-specific rule lives in a collector, never in the engine.
 
 ## 1. Objects

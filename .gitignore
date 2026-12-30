@@ -4,4 +4,7 @@ __pycache__/
 build/
 dist/
 *.spec
+*.egg-info/
 BUILD-PROMPT.md
+video/build/
+video/voice/

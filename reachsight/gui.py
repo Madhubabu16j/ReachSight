@@ -47,7 +47,7 @@ class App:
         s = ttk.Style(self.root)
         s.theme_use("clam")
         s.configure(".", background=BG, foreground=INK, fieldbackground=CARD, font=FONT, bordercolor=LINE)
-        s.configure("TButton", background=CARD, foreground=INK, padding=(12, 6), borderwidth=1)
+        s.configure("TButton", background=CARD, foreground=INK, padding=(8, 5), borderwidth=1)
         s.map("TButton", background=[("active", LINE)])
         s.configure("Accent.TButton", background=ACC, foreground="#06211c", font=(FONT[0], 10, "bold"))
         s.map("Accent.TButton", background=[("active", "#5ff0d6")])
@@ -62,17 +62,17 @@ class App:
     def build(self):
         top = tk.Frame(self.root, bg=BG)
         top.pack(fill="x", padx=18, pady=(14, 6))
+        for txt, cmd, st in (("Ask (local AI)", self.ask, "TButton"), ("Prove…", self.prove, "TButton"),
+                             ("Save report…", self.save, "TButton"), ("Demo", self.demo, "TButton"),
+                             ("Open export…", self.open, "Accent.TButton")):
+            ttk.Button(top, text=txt, command=cmd, style=st, width=13).pack(side="right", padx=3)
         if self.logo:
             tk.Label(top, image=self.logo, bg=BG).pack(side="left")
         name = tk.Frame(top, bg=BG)
         name.pack(side="left", padx=(10, 4))
         tk.Label(name, text="ReachSight", bg=BG, fg=INK, font=(FONT[0], 18, "bold")).pack(anchor="w")
-        tk.Label(name, text="what the internet can really reach · AWS · Azure · Google Cloud", bg=BG, fg=MUTE,
+        tk.Label(name, text="AWS · Azure · Google Cloud", bg=BG, fg=MUTE,
                  font=(FONT[0], 9)).pack(anchor="w")
-        for txt, cmd, st in (("Ask (local AI)", self.ask, "TButton"), ("Prove…", self.prove, "TButton"),
-                             ("Save report…", self.save, "TButton"), ("Demo", self.demo, "TButton"),
-                             ("Open export…", self.open, "Accent.TButton")):
-            ttk.Button(top, text=txt, command=cmd, style=st, width=15).pack(side="right", padx=3)
 
         self.tiles = tk.Frame(self.root, bg=BG)
         self.tiles.pack(fill="x", padx=18, pady=6)
@@ -110,7 +110,7 @@ class App:
         self.managed = self.text_tab("Managed AI services")
         self.warn = self.text_tab("Unknown and warnings")
         lim = self.text_tab("What it can and cannot tell")
-        self.put(lim, LIMITS)
+        self.put(lim, *[(ln + "\n", "h") if ln and not ln.startswith(" ") else ln + "\n" for ln in LIMITS.splitlines()])
 
         self.status = tk.StringVar(value="Open an export folder (AWS, Azure or Google Cloud), or try the demo.")
         tk.Label(self.root, textvariable=self.status, bg=BG, fg=MUTE, font=FONT, anchor="w").pack(fill="x", padx=20, pady=(0, 8))
@@ -119,6 +119,7 @@ class App:
         t = tk.Text(self.nb, bg=CARD, fg=INK, relief="flat", wrap="word", font=FONT, padx=16, pady=12)
         t.tag_configure("h", foreground=ACC, font=(FONT[0], 11, "bold"))
         t.tag_configure("bad", foreground=RED, font=(FONT[0], 10, "bold"))
+        t.tag_configure("amb", foreground=AMB, font=(FONT[0], 10, "bold"))
         t.tag_configure("m", foreground=MUTE)
         self.nb.add(t, text=name)
         return t
@@ -189,7 +190,8 @@ class App:
         parts = []
         order = {"open": 0, "restricted": 1, "private": 2}
         for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 3), m.get("name"))):
-            parts += [(f"{str(m.get('public')).upper():<11}", "bad" if m.get("public") == "open" else "h"),
+            st = m.get("public")
+            parts += [(f"{str(st).upper():<12}", {"open": "bad", "restricted": "amb"}.get(st, "h")),
                       (f"{m.get('name')}", "h"), f"   {m.get('service')}\n   reachable from: {m.get('from')}\n",
                       ("   " + "; ".join(m.get("reasons") or []) + "\n\n", "m")]
         self.put(self.managed, *(parts or [("No managed AI services in this export.", "m")]))

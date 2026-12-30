@@ -1,7 +1,7 @@
 """Read-only Azure export for ReachSight.
 
     az login
-    python export/azure_export.py --out azure-export [--subscription <id> ...]
+    reachsight export azure --out azure-export [--subscription <id> ...]
 
 Uses only the Azure CLI's read calls (`az account list`, `az rest --method get`,
 `az network list-service-tags`). Needs the Reader role. Changes nothing, sends nothing anywhere
@@ -70,7 +70,7 @@ def get_all(url):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="reachsight export azure", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, help="folder to write")
     ap.add_argument("--subscription", action="append", help="limit to these subscription ids (repeatable)")
     a = ap.parse_args(argv)
