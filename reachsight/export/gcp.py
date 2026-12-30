@@ -50,6 +50,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--project", action="append", required=True)
     ap.add_argument("--organization", help="organization id, to read hierarchical firewall policies")
+    ap.add_argument("--ai-region", action="append", default=[],
+                    help="region to read Vertex AI endpoints from (repeat for more; none = Vertex not read)")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     data, problems = {"projects": {}}, []
@@ -75,6 +77,13 @@ def main(argv=None):
                                           "--project", proj])
             except RuntimeError as e:
                 problems.append(f"{proj} group {ig.get('name')}: {e}")
+        if a.ai_region:
+            p["vertex_endpoints"] = []
+            for region in a.ai_region:
+                try:
+                    p["vertex_endpoints"] += gcloud(["ai", "endpoints", "list", "--region", region, "--project", proj])
+                except RuntimeError as e:
+                    problems.append(f"{proj} Vertex AI endpoints in {region}: {e}")
         data["projects"][proj] = p
         print(f"  {proj}: done")
     if a.organization:

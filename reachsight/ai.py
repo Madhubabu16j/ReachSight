@@ -34,7 +34,8 @@ PORTS = {
 GPU_SIZES = [
     (re.compile(r"^standard_n[cdv]", re.I), "Azure N-series (GPU)"),
     (re.compile(r"^(p\d|g\d|inf\d|trn\d|dl\d)", re.I), "AWS accelerated instance"),
-    (re.compile(r"^(a2|a3|g2)-", re.I), "Google GPU machine type"),
+    (re.compile(r"^(a2|a3|a4|g2)-", re.I), "Google GPU machine type"),
+    (re.compile(r"^ct\d", re.I), "Google TPU machine type"),
 ]
 NAME_HINTS = re.compile(r"(^|[^a-z])(ai|ml|llm|gpt|genai|openai|ollama|vllm|inference|model|rag|vector|embed|"
                         r"qdrant|weaviate|milvus|pinecone|chroma|jupyter|notebook|mlflow|kubeflow|ray|"

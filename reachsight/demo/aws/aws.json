@@ -503,6 +503,22 @@
       }
      ]
     }
+   ],
+   "sagemaker_notebooks": [
+    {
+     "NotebookInstanceName": "fraud-model-nb",
+     "NotebookInstanceArn": "arn:aws:sagemaker:eu-west-1:1:notebook-instance/fraud-model-nb",
+     "DirectInternetAccess": "Enabled",
+     "InstanceType": "ml.g5.xlarge"
+    }
+   ],
+   "sagemaker_domains": [
+    {
+     "DomainId": "d-1",
+     "DomainName": "studio-research",
+     "DomainArn": "arn:aws:sagemaker:eu-west-1:1:domain/d-1",
+     "AppNetworkAccessType": "VpcOnly"
+    }
    ]
   }
  }

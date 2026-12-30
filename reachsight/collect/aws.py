@@ -168,8 +168,33 @@ class Aws:
                                           "type": "AWS::EC2::Instance", "size": i.get("InstanceType"),
                                           "image": {"id": i.get("ImageId")},
                                           "tags": {t["Key"]: t["Value"] for t in i.get("Tags") or []}})
+        self.sagemaker(r)
         if get("network_firewalls"):
             self.warn("AWS Network Firewall is in use; paths through its endpoints are marked unknown in this version")
+
+    def sagemaker(self, r):
+        """SageMaker notebooks and Studio domains whose internet access bypasses the VPC's own controls."""
+        managed = self.ir.setdefault("managed", [])
+        for n in r.get("sagemaker_notebooks") or []:
+            if not isinstance(n, dict) or not n.get("NotebookInstanceName"):
+                continue
+            direct = str(n.get("DirectInternetAccess", "Enabled")).lower() == "enabled"
+            managed.append({"name": n["NotebookInstanceName"], "service": "SageMaker notebook instance",
+                            "id": n.get("NotebookInstanceArn") or n["NotebookInstanceName"],
+                            "public": "open" if direct else "private",
+                            "from": "the internet, through SageMaker's own network (not your VPC)" if direct else "your VPC only",
+                            "reasons": ["DirectInternetAccess is Enabled: the notebook talks to the internet outside your "
+                                        "security groups, NACLs and route tables" if direct else
+                                        "DirectInternetAccess is Disabled: traffic stays in your VPC"]})
+        for dmn in r.get("sagemaker_domains") or []:
+            if not isinstance(dmn, dict) or not dmn.get("DomainId"):
+                continue
+            public = dmn.get("AppNetworkAccessType", "PublicInternetOnly") == "PublicInternetOnly"
+            managed.append({"name": dmn.get("DomainName") or dmn["DomainId"], "service": "SageMaker Studio domain",
+                            "id": dmn.get("DomainArn") or dmn["DomainId"], "public": "open" if public else "private",
+                            "from": "the internet, through SageMaker's own network (not your VPC)" if public else "your VPC only",
+                            "reasons": ["AppNetworkAccessType is PublicInternetOnly: Studio apps use SageMaker's internet "
+                                        "access, outside your VPC's controls" if public else "AppNetworkAccessType is VpcOnly"]})
 
     @staticmethod
     def eni_ips(e):

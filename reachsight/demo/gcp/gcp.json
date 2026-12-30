@@ -303,6 +303,32 @@
      "loadBalancingScheme": "EXTERNAL_MANAGED",
      "target": "https://www.googleapis.com/compute/v1/projects/p1/global/targetHttpProxies/px"
     }
+   ],
+   "routers": [
+    {
+     "name": "nat-router",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "region": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1",
+     "nats": [
+      {
+       "name": "nat-all",
+       "sourceSubnetworkIpRangesToNat": "ALL_SUBNETWORKS_ALL_IP_RANGES"
+      }
+     ]
+    }
+   ],
+   "vertex_endpoints": [
+    {
+     "name": "projects/p1/locations/europe-west1/endpoints/111",
+     "displayName": "churn-predictor"
+    },
+    {
+     "name": "projects/p1/locations/europe-west1/endpoints/222",
+     "displayName": "claims-llm-private",
+     "privateServiceConnectConfig": {
+      "enablePrivateServiceConnect": true
+     }
+    }
    ]
   }
  }

@@ -98,7 +98,11 @@ def main(argv=None):
             problems.append(f"{region} network-firewall: {e}")
         try:
             r["sagemaker_endpoints"] = call("sagemaker", "list-endpoints").get("Endpoints", [])
-            r["sagemaker_notebooks"] = call("sagemaker", "list-notebook-instances").get("NotebookInstances", [])
+            r["sagemaker_notebooks"] = [call("sagemaker", "describe-notebook-instance", "--notebook-instance-name",
+                                             n["NotebookInstanceName"])
+                                        for n in call("sagemaker", "list-notebook-instances").get("NotebookInstances", [])]
+            r["sagemaker_domains"] = [call("sagemaker", "describe-domain", "--domain-id", x["DomainId"])
+                                      for x in call("sagemaker", "list-domains").get("Domains", [])]
         except RuntimeError as e:
             problems.append(f"{region} sagemaker: {e}")
         data["regions"][region] = r

@@ -146,7 +146,10 @@ class Egress(unittest.TestCase):
         out = {x.name: x for x in egress.analyse(topo)}
         self.assertEqual((out["eni-app"].word, out["eni-app"].how), ("anywhere", ["a NAT gateway"]))
         self.assertEqual(out["nic-sql"].word, "none")
-        self.assertEqual(out["gpu/nic0"].word, "unknown")
+        self.assertEqual((out["gpu/nic0"].word, out["gpu/nic0"].how), ("anywhere", ["the subnet's NAT gateway"]))
+        managed = {m["name"]: m["public"] for m in topo.managed}
+        self.assertEqual((managed["fraud-model-nb"], managed["studio-research"]), ("open", "private"))
+        self.assertEqual((managed["churn-predictor"], managed["claims-llm-private"]), ("open", "private"))
         self.assertIn("prompt injection", egress.sentence(out["eni-app"]))
 
 

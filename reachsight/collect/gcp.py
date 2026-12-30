@@ -125,7 +125,28 @@ class Gcp:
                                       "gpus": [{"type": tail(g.get("acceleratorType")), "count": g.get("acceleratorCount")}
                                                for g in i.get("guestAccelerators") or []]})
         self.load_balancers(nets, routes_by_net, peer_routes)
+        self.vertex()
         return self.ir
+
+    def vertex(self):
+        """Vertex AI endpoints: public (anyone can connect, Google IAM decides who gets answers) or private."""
+        projects = (self.data.get("projects") or {}).values()
+        if not any("vertex_endpoints" in p for p in projects) and self.data.get("source") != "terraform":
+            self.warn("Vertex AI endpoints were not exported (add --ai-region to the export to include them)")
+        managed = self.ir.setdefault("managed", [])
+        for ep in self.all("vertex_endpoints"):
+            if not isinstance(ep, dict):
+                continue
+            psc = (ep.get("privateServiceConnectConfig") or {}).get("enablePrivateServiceConnect")
+            private = bool(psc or ep.get("network"))
+            how = "Private Service Connect" if psc else "VPC peering (private endpoint)"
+            managed.append({"name": ep.get("displayName") or tail(ep.get("name")), "service": "Vertex AI endpoint",
+                            "id": ep.get("name"), "public": "private" if private else "open",
+                            "from": "your network only" if private else "anyone on the internet",
+                            "endpoint": ep.get("dedicatedEndpointDns") or "",
+                            "reasons": [f"private endpoint ({how})"] if private else
+                            ["public endpoint: anyone on the internet can connect; Google IAM decides who gets answers"]
+                            + (["dedicated public endpoint"] if ep.get("dedicatedEndpointEnabled") else [])})
 
     def cloud_nat(self, subs):
         """Subnets whose servers can reach the internet through Cloud NAT. None = routers not exported."""
