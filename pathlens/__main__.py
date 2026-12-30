@@ -16,6 +16,8 @@ def main(argv=None):
     src.add_argument("--gcp", metavar="FOLDER", help="folder written by export/gcp_export.py")
     src.add_argument("--model", metavar="FILE", help="a PathLens model JSON (pathlens-ir/1)")
     sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
+    sc.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text")
+    sc.add_argument("--out", metavar="FILE", help="write the report to FILE instead of the screen")
     a = ap.parse_args(argv)
 
     from .collect import CollectError
@@ -33,7 +35,18 @@ def main(argv=None):
     except ir.IRError as e:
         print(f"pathlens: {e}", file=sys.stderr)
         return 2
-    print(findings.text(topo, engine.analyse(topo), warnings))
+    regions = engine.analyse(topo)
+    if a.format == "text":
+        body = findings.text(topo, regions, warnings)
+    else:
+        from . import report
+        body = report.WRITERS[a.format](topo, regions, warnings)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
+        print(f"wrote {a.out}")
+    else:
+        print(body)
     return 0
 
 
