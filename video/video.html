@@ -1,0 +1,306 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ReachSight video</title>
+<style>html,body{margin:0;background:#000}canvas{width:100vw;height:auto;display:block}#st{position:fixed;left:8px;bottom:8px;color:#fff;font:14px monospace}</style>
+</head><body><canvas id="c" width="1920" height="1080"></canvas><div id="st"></div><script>
+// ReachSight explainer. Same structure as the CryptoSunset video (one scene per voice line, numbered steps beside the
+// real app, measured numbers), its own look: blue-black, teal, a DIN-style face, paths running through gates.
+// Every number is measured ReachSight output (built-in demo estate, docs/TESTING.md).
+const C = document.getElementById("c"), X = C.getContext("2d"), q = new URLSearchParams(location.search);
+const W = 1920, H = 1080, F = "Bahnschrift, 'Segoe UI', sans-serif", B = "'Segoe UI', sans-serif", M = "'Cascadia Mono', Consolas, monospace";
+const BG = "#0a0f14", CARD = "#111922", EDGE = "#1f2c38", INK = "#eef6f4", MUTE = "#93a1ad", DIM = "#556270";
+const ACC = "#2ee6c5", RED = "#ff6b6b", AMB = "#ffc35c", BLU = "#7ab8ff";
+const DATA = {}, VOICE = [];          // filled by build.py
+const IMG = {}, BUF = [];
+let START = [], DURATION = 60;
+const LEAD = 0.5, GAP = 0.3, TAIL = 3.2;
+const RULES = [
+  ["allow", "tcp", "0.0.0.0/0", "10.20.4.10:1433", "dnat-sql      fw-hub"], ["deny", "*", "Internet", "*", "DenyAllInBound  nsg-app"],
+  ["allow", "tcp", "0.0.0.0/0", "10.5.2.30:11434", "ollama-nlb    sg-gpu"], ["route", "", "0.0.0.0/0", "nat-1", "rtb-main"],
+  ["allow", "tcp", "130.211.0.0/22", ":8000", "allow-gfe     vpc"], ["deny", "tcp", "0.0.0.0/0", ":5432", "deny-db  prio 900"],
+  ["allow", "tcp", "203.0.113.0/24", ":22", "office-ssh    nsg-web"], ["route", "", "10.20.0.0/16", "peering", "vnet-hub"],
+  ["allow", "*", "VirtualNetwork", "*", "AllowVnetInBound"], ["allow", "tcp", "0.0.0.0/0", ":8888", "allow-jupyter tag notebook"],
+  ["route", "", "0.0.0.0/0", "10.10.0.99", "isolated-via-appliance"], ["deny", "*", "0.0.0.0/0", "*", "acl-1 rule 32767"],
+  ["allow", "tcp", "sg-alb", ":8080", "sg-app"], ["route", "", "::/0", "igw-1", "rtb-pub"], ["allow", "udp", "0.0.0.0/0", ":51820", "wg  nsg-vpn"],
+  ["allow", "tcp", "35.191.0.0/16", ":80", "fr-gpu  backend"]];
+
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3);
+const fade = (t, a, b, d = 0.4) => Math.max(0, Math.min(ease((t - a) / d), ease((b - t) / d)));
+const num = (to, t) => Math.round(to * ease(t)).toLocaleString("en-US");
+function txt(s, x, y, size, color, weight = 500, align = "left", a = 1, fam = F, ls = 0) {
+  if (a <= 0) return; X.globalAlpha = a; X.fillStyle = color; X.font = `${weight} ${size}px ${fam}`; X.textAlign = align;
+  X.letterSpacing = ls + "px"; X.fillText(s, x, y); X.letterSpacing = "0px"; X.globalAlpha = 1;
+}
+function rr(x, y, w, h, r) { X.beginPath(); X.roundRect(x, y, w, h, r); }
+function card(x, y, w, h, a, edge = EDGE) { X.globalAlpha = a; X.fillStyle = CARD; rr(x, y, w, h, 14); X.fill(); X.strokeStyle = edge; X.lineWidth = 1.5; X.stroke(); X.globalAlpha = 1; }
+function logo(x, y, s, a = 1) { if (!IMG.logo) return; X.globalAlpha = a; X.imageSmoothingQuality = "high"; X.drawImage(IMG.logo, x, y, s, s); X.globalAlpha = 1; }
+function lockup(cy, a) { X.font = "700 92px " + F; const w = X.measureText("ReachSight").width; const x0 = 960 - (w + 112) / 2;
+  logo(x0, cy - 72, 90, a); txt("ReachSight", x0 + 112, cy, 92, INK, 700, "left", a); }
+function brand(a) { logo(80, 50, 48, a); txt("ReachSight", 142, 86, 30, INK, 700, "left", a); }
+
+// own backdrop: faint grid, firewall rules drifting, and packets running along paths through gates
+function background(T) {
+  X.fillStyle = BG; X.fillRect(0, 0, W, H);
+  const g = X.createRadialGradient(360, 120, 0, 360, 120, 1200); g.addColorStop(0, "rgba(46,230,197,0.07)"); g.addColorStop(1, "rgba(46,230,197,0)");
+  X.fillStyle = g; X.fillRect(0, 0, W, H);
+  X.fillStyle = "rgba(147,161,173,0.06)";
+  for (let x = 40; x < W; x += 80) for (let y = 40; y < H; y += 80) { X.beginPath(); X.arc(x, y, 1.6, 0, 7); X.fill(); }
+}
+function rules(T, a, hot) {
+  if (a <= 0) return;
+  X.save(); X.font = `400 23px ${M}`; X.textAlign = "left";
+  const off = (T * 20) % 46;
+  for (let i = 0; i < 26; i++) {
+    const r = RULES[(i + Math.floor(T * 20 / 46)) % RULES.length], y = 30 + i * 46 - off;
+    const mid = 1 - Math.min(1, Math.abs(y - 540) / 560);
+    X.globalAlpha = a * (0.09 + 0.15 * mid);
+    X.fillStyle = hot && r[0] === "allow" && r[2].startsWith("0.0.0.0") ? hot : r[0] === "deny" ? "#8a6f73" : "#9fb3bf";
+    X.fillText(r[0].padEnd(7) + r[1].padEnd(5) + r[2].padEnd(17) + r[3].padEnd(18) + r[4], 140, y);
+  }
+  X.restore(); X.globalAlpha = 1;
+  const g = X.createRadialGradient(960, 540, 0, 960, 540, 760); g.addColorStop(0, "rgba(10,15,20,0.93)"); g.addColorStop(0.6, "rgba(10,15,20,0.55)"); g.addColorStop(1, "rgba(10,15,20,0)");
+  X.globalAlpha = a; X.fillStyle = g; X.fillRect(0, 0, W, H); X.globalAlpha = 1;
+}
+// the path motif: internet -> gates -> server, a packet travelling, a reply going back
+function pathDiagram(t, d, y0) {
+  const gates = ["Firewall rule", "Route", "Peering link", "Load balancer"], a = fade(t, 0, d);
+  const x0 = 200, x1 = 1720, step = (x1 - x0) / (gates.length + 1);
+  X.globalAlpha = a; X.strokeStyle = "#2a3a48"; X.lineWidth = 4; X.beginPath(); X.moveTo(x0, y0); X.lineTo(x1, y0); X.stroke(); X.globalAlpha = 1;
+  const prog = Math.min(1, Math.max(0, (t - 1.0) / 5.5)), px = x0 + (x1 - x0) * prog;
+  X.globalAlpha = a; X.strokeStyle = ACC; X.lineWidth = 4; X.beginPath(); X.moveTo(x0, y0); X.lineTo(px, y0); X.stroke(); X.globalAlpha = 1;
+  [["Internet", x0, MUTE], ["Server", x1, ACC]].forEach(([s, x, c]) => {
+    X.globalAlpha = a; X.fillStyle = CARD; X.strokeStyle = c; X.lineWidth = 3; X.beginPath(); X.arc(x, y0, 34, 0, 7); X.fill(); X.stroke(); X.globalAlpha = 1;
+    txt(s, x, y0 + 82, 28, c, 600, "center", a, F); });
+  gates.forEach((s, i) => {
+    const x = x0 + step * (i + 1), on = px >= x, b = fade(t, 0.3 + i * 0.25, d);
+    X.globalAlpha = b; X.fillStyle = on ? ACC : "#2f4352"; rr(x - 9, y0 - 56, 18, 112, 9); X.fill(); X.globalAlpha = 1;
+    txt(s, x, y0 + 98, 26, on ? INK : MUTE, 500, "center", b, B);
+    if (on) txt("allowed", x, y0 - 76, 20, ACC, 500, "center", b, M, 1);
+  });
+  if (prog < 1) { X.globalAlpha = a; X.fillStyle = INK; X.beginPath(); X.arc(px, y0, 11, 0, 7); X.fill(); X.globalAlpha = 1; }
+  const back = Math.min(1, Math.max(0, (t - 6.8) / 3.0));
+  if (back > 0) {
+    const bx = x1 - (x1 - x0) * back, yb = y0 + 170;
+    X.globalAlpha = a; X.setLineDash([10, 10]); X.strokeStyle = BLU; X.lineWidth = 3; X.beginPath(); X.moveTo(x1, yb); X.lineTo(bx, yb); X.stroke(); X.setLineDash([]); X.globalAlpha = 1;
+    txt("and the reply gets back out", (x0 + x1) / 2, yb + 50, 26, BLU, 500, "center", fade(t, 6.8, d), B);
+  }
+}
+// the real app window, sliding in from the right, then easing in on the part the voice talks about
+const FOCUS = {app: [0, 100, 1400, 520], gates: [0, 470, 1300, 390], managed: [0, 290, 1100, 340], limits: [0, 290, 1000, 470]};
+function app(key, t, d) {
+  const img = IMG[key]; if (!img) return;
+  const a = fade(t, 0, d), s = 1130 / img.width, w = img.width * s, h = img.height * s;
+  const x = 730 + (1 - ease(t / 0.7)) * 120, y = (H - h) / 2 + 14;
+  X.globalAlpha = a;
+  X.save(); X.shadowColor = "rgba(0,0,0,0.75)"; X.shadowBlur = 80; X.fillStyle = "#0e151c"; rr(x, y - 36, w, h + 36, 12); X.fill(); X.restore();
+  X.globalAlpha = a; X.fillStyle = "#16212b"; rr(x, y - 36, w, h + 36, 12); X.fill();
+  txt("ReachSight 1.0.0", x + 22, y - 12, 17, MUTE, 500, "left", a, B);
+  [0, 1, 2].forEach(i => { X.globalAlpha = a; X.strokeStyle = MUTE; X.lineWidth = 1.5; const cx = x + w - 30 - i * 40; X.strokeRect(cx - 6, y - 24, 12, 12); });
+  X.save(); X.beginPath(); X.roundRect(x, y, w, h, [0, 0, 12, 12]); X.clip(); X.imageSmoothingQuality = "high";
+  const f = FOCUS[key] || [0, 0, img.width, img.height], z = ease(Math.max(0, Math.min(1, (t - 1.2) / 1.8)));
+  const sw = img.width + (f[2] - img.width) * z, sh = sw * img.height / img.width;
+  const sx = f[0] * z, sy = Math.max(0, Math.min(img.height - sh, (f[1] + f[3] / 2 - sh / 2) * z));
+  X.drawImage(img, sx, sy, sw, sh, x, y, w, h); X.restore(); X.globalAlpha = 1;
+}
+function step(t, d, n, label, l1, l2, sub, i) {
+  const a = fade(t, 0, d);
+  brand(a);
+  txt(n + "  /  " + label, 96, 380, 24, ACC, 500, "left", a, M, 3);
+  X.font = "700 76px " + F; const fit = Math.min(76, 76 * 600 / Math.max(X.measureText(l1).width, X.measureText(l2).width));
+  txt(l1, 92, 470, fit, INK, 700, "left", a, F, -0.5);
+  txt(l2, 92, 558, fit, ACC, 700, "left", a, F, -0.5);
+  let y = 634;
+  for (const line of sub) { txt(line, 96, y, 30, MUTE, 400, "left", fade(t, 0.3, d), B); y += 44; }
+  for (let j = 0; j < 5; j++) { X.globalAlpha = a; X.fillStyle = j === i ? ACC : j < i ? "#3d5563" : "#1f2c38"; rr(96 + j * 58, 980, 46, 6, 3); X.fill(); }
+  X.globalAlpha = 1;
+}
+function twoWays(t, d, T) {
+  rules(T, 0.3, null);
+  const a = fade(t, 0, d);
+  txt("THE PUBLIC-IP GUESS", 960, 210, 26, MUTE, 500, "center", a, M, 6);
+  txt("Wrong both ways.", 960, 320, 88, INK, 700, "center", a, F, -0.5);
+  const cards = [
+    [0.22, "Public IP. Unreachable.", ["Replies leave through a NAT gateway,", "so the connection never completes."], BLU, "No one gets in"],
+    [0.5, "No public IP. Wide open.", ["A forwarding rule on a firewall two", "networks away sends port 1433 to it."], RED, "Anyone gets in"]];
+  cards.forEach(([f, head, body, c, tag], i) => {
+    const at = f * d, b = fade(t, at, d), x = 190 + i * 800, y = 420 + (1 - ease((t - at) / 0.5)) * 24;
+    if (b <= 0) return;
+    card(x, y, 740, 380, b, i ? "#4a2a2e" : "#22384d");
+    txt(tag.toUpperCase(), x + 48, y + 76, 22, c, 600, "left", b, M, 3);
+    txt(head, x + 48, y + 160, 48, INK, 700, "left", b, F);
+    txt(body[0], x + 48, y + 250, 30, MUTE, 400, "left", b, B);
+    txt(body[1], x + 48, y + 296, 30, MUTE, 400, "left", b, B);
+  });
+}
+function risk(t, d, T) {
+  rules(T, 0.3, "#ff8a7a");
+  const a = fade(t, 0, d);
+  txt("WHY NOW", 960, 230, 26, RED, 500, "center", a, M, 6);
+  txt("AI goes up fast.", 960, 340, 88, INK, 700, "center", a, F, -0.5);
+  const cards = [
+    [0.02, "Shadow AI", ["GPU machines and notebooks", "set up outside review."]],
+    [0.36, "ShadowRay", ["Exposed Ray clusters taken", "over. CVE-2023-48022."]],
+    [0.66, "Open by default", ["Managed AI services accept", "internet traffic until closed."]]];
+  cards.forEach(([f, head, body], i) => {
+    const at = f * d + 0.5, b = fade(t, at, d), x = 165 + i * 545, y = 460 + (1 - ease((t - at) / 0.5)) * 24;
+    if (b <= 0) return;
+    card(x, y, 500, 270, b, "#4a2a2e");
+    X.globalAlpha = b; X.fillStyle = RED; X.beginPath(); X.arc(x + 46, y + 66, 8, 0, 7); X.fill(); X.globalAlpha = 1;
+    txt(head, x + 70, y + 79, 40, INK, 700, "left", b, F);
+    txt(body[0], x + 40, y + 160, 28, MUTE, 400, "left", b, B);
+    txt(body[1], x + 40, y + 204, 28, MUTE, 400, "left", b, B);
+  });
+}
+function uses(t, d) {
+  const a = fade(t, 0, d);
+  brand(a);
+  txt("WHERE IT HELPS", 96, 380, 24, ACC, 500, "left", a, M, 3);
+  txt("Use it", 92, 470, 76, INK, 700, "left", a, F, -0.5);
+  txt("anywhere.", 92, 558, 76, ACC, 700, "left", a, F, -0.5);
+  txt("Your export, your login.", 96, 634, 30, MUTE, 400, "left", fade(t, 0.3, d), B);
+  txt("It never touches the cloud.", 96, 678, 30, MUTE, 400, "left", fade(t, 0.3, d), B);
+  const cards = [
+    [0.04, "Before an audit", "one report", "What's open, and the rule behind it."],
+    [0.2, "After a migration", "AWS · Azure · Google Cloud", "Check what moved before attackers do."],
+    [0.4, "In your pipeline", "--fail-on ai", "Stop a deploy that exposes AI."],
+    [0.68, "Shadow AI", "GPU · Ollama · Jupyter", "Find the AI servers nobody mentioned."]];
+  cards.forEach(([f, head, tag, body], i) => {
+    const at = f * d, col = i % 2, row = Math.floor(i / 2), x = 730 + col * 585, y = 220 + row * 330 + (1 - ease((t - at) / 0.5)) * 24, b = fade(t, at, d);
+    if (b <= 0) return;
+    card(x, y, 560, 290, b);
+    txt(head, x + 36, y + 88, 46, INK, 700, "left", b, F);
+    txt(tag, x + 36, y + 150, 25, ACC, 500, "left", b, M, 1);
+    txt(body, x + 36, y + 228, 28, MUTE, 400, "left", b, B);
+  });
+}
+function tests(t, d) {
+  const cards = [
+    [1000000, "random networks, two checkers sharing no code", "0 disagreements", ACC],
+    [59825832, "packets, every one checked by both", "all agree", ACC],
+    [12, "bugs planted on purpose", "12 of 12 caught", ACC],
+    [4500, "damaged export files", "0 crashes", ACC],
+    [3, "clouds, in their own export formats", "AWS · Azure · Google Cloud", AMB],
+    [75, "automated tests on every change", "Windows · Linux · macOS", AMB]];
+  cards.forEach(([n, label, res, c], i) => {
+    const col = i % 2, row = Math.floor(i / 2), x = 730 + col * 585, y = 150 + row * 262, a = fade(t, 0.15 + i * 0.2, d);
+    if (a <= 0) return;
+    const yy = y + (1 - ease((t - 0.15 - i * 0.2) / 0.5)) * 24;
+    card(x, yy, 560, 236, a);
+    txt((i === 3 ? "~" : "") + num(n, (t - 0.2 - i * 0.2) / 1.4), x + 36, yy + 86, 60, INK, 700, "left", a, F);
+    txt(label, x + 36, yy + 134, 22, MUTE, 400, "left", a, B);
+    X.globalAlpha = a; X.fillStyle = c; X.beginPath(); X.arc(x + 44, yy + 188, 6, 0, 7); X.fill(); X.globalAlpha = 1;
+    txt(res, x + 62, yy + 197, 28, c, 600, "left", a, F);
+  });
+}
+
+const SCENE = [
+  (t, d, T) => { rules(T, fade(t, 0, d + 9), null);
+    txt("Thousands of rules.", 960, 500, 92, INK, 700, "center", fade(t, 0.1, d), F, -0.5);
+    txt("Routes. Firewalls. Load balancers.", 960, 600, 54, ACC, 600, "center", fade(t, 0.9, d), F); },
+  (t, d, T) => { rules(T, 1, null);
+    txt("Which servers can the", 960, 450, 84, INK, 700, "center", fade(t, 0, d), F, -0.5);
+    txt("internet really reach?", 960, 548, 84, ACC, 700, "center", fade(t, 0.4, d), F, -0.5);
+    txt("Most tools check one thing: does it have a public IP?", 960, 660, 34, MUTE, 400, "center", fade(t, d * 0.5, d), B); },
+  (t, d, T) => twoWays(t, d, T),
+  (t, d, T) => { rules(T, 1, "#ff8a7a");
+    txt(num(175108, (t - d * 0.35) / 2.2), 960, 560, 230, INK, 700, "center", fade(t, d * 0.3, d), F, -4);
+    txt("Ollama AI servers open to anyone", 960, 660, 46, RED, 600, "center", fade(t, d * 0.45, d), F);
+    txt("SentinelLABS and Censys, January 2026", 960, 724, 24, DIM, 400, "center", fade(t, d * 0.55, d), M); },
+  (t, d, T) => risk(t, d, T),
+  (t, d) => lockup(568, fade(t, 0, d)),
+  (t, d, T) => { rules(T, 0.2, null); const a = fade(t, 0, d);
+    txt("EVERY PATH, GATE BY GATE", 960, 230, 26, ACC, 500, "center", a, M, 6);
+    txt("What's left is what's really open.", 960, 340, 70, INK, 700, "center", a, F, -0.5);
+    pathDiagram(t, d, 600);
+    ["AWS", "Azure", "Google Cloud"].forEach((s, i) => { const b = fade(t, 0.4 + i * 0.25, d); X.font = "500 26px " + B; const w = X.measureText(s).width + 48, x = 960 + (i - 1) * 230 - w / 2;
+      X.globalAlpha = b; X.strokeStyle = "#2f4352"; X.lineWidth = 1.5; rr(x, 880, w, 50, 25); X.stroke(); X.globalAlpha = 1; txt(s, x + w / 2, 914, 26, INK, 500, "center", b, B); }); },
+  (t, d) => { app("app", t, d); step(t, d, "01", "SEE", "See what's", "really open.", ["Every server the internet can reach,", "on which ports, from where. AI first."], 0); },
+  (t, d) => { app("gates", t, d); step(t, d, "02", "WHY", "Every gate,", "in plain words.", ["A database with no public IP,", "reached through a firewall rule."], 1); },
+  (t, d) => { app("managed", t, d); step(t, d, "03", "AI", "Managed AI,", "checked too.", ["Azure OpenAI and AI Search:", "open, restricted or private."], 2); },
+  (t, d) => { app("limits", t, d); step(t, d, "04", "HONEST", "Unknown is", "never safe.", ["What it cannot see, it says,", "inside the app."], 3); },
+  (t, d) => uses(t, d),
+  (t, d) => { tests(t, d); step(t, d, "05", "TESTED", "A million networks.", "Zero disagreements.", ["Every number is measured,", "every test script is public."], 4); },
+  (t, d) => { const a = fade(t, 0, d + 9);
+    lockup(380, a);
+    txt("See what the internet can really reach.", 960, 495, 40, MUTE, 400, "center", fade(t, 0.3, d + 9), B);
+    const groups = [
+      ["", ["Free", "Open source (MIT)", "Works offline", "Read-only", "No paid AI"], INK],
+      ["Reads", ["AWS", "Azure", "Google Cloud"], MUTE],
+      ["Runs on", ["Windows", "Linux", "macOS"], MUTE],
+      ["Reports", ["HTML", "JSON", "CSV", "SARIF"], MUTE]];
+    groups.forEach(([head, tags, col], g) => {
+      X.font = "500 25px " + B; const pad = 44, gap = 14;
+      let tw = tags.reduce((s, x) => s + X.measureText(x).width + pad + gap, -gap);
+      if (head) { X.font = "500 20px " + M; tw += X.measureText(head.toUpperCase()).width + 22; }
+      let x = 960 - tw / 2; const y = 560 + g * 72, b = fade(t, 0.5 + g * 0.35, d + 9);
+      if (head) { txt(head.toUpperCase(), x, y + 34, 20, ACC, 500, "left", b, M, 2); X.font = "500 20px " + M; x += X.measureText(head.toUpperCase()).width + 22; }
+      X.font = "500 25px " + B;
+      tags.forEach(s => { const w = X.measureText(s).width + pad;
+        X.globalAlpha = b; X.strokeStyle = g ? "#24323f" : "#3d5563"; X.lineWidth = 1.5; rr(x, y, w, 48, 24); X.stroke(); X.globalAlpha = 1;
+        txt(s, x + w / 2, y + 32, 25, col, 500, "center", b, B); X.font = "500 25px " + B; x += w + gap; });
+    });
+    txt("github.com/Madhubabu16j/ReachSight", 960, 930, 32, ACC, 600, "center", fade(t, 1.6, d + 9), M); },
+];
+function draw2(T) {
+  background(T);
+  for (let i = 0; i < SCENE.length; i++) {
+    const end = i + 1 < START.length ? START[i + 1] : DURATION + 5, d = end - START[i] - 0.3;
+    if (T >= (i === 0 ? 0 : START[i] - 0.05) && T < end) SCENE[i](T - START[i] + (i === 0 ? LEAD : 0), d, T);
+  }
+}
+
+const LOADED = (async () => {
+  await document.fonts.load("700 40px Bahnschrift");
+  for (const [k, u] of Object.entries(DATA)) IMG[k] = await createImageBitmap(await (await fetch(u)).blob());
+  const oc = new OfflineAudioContext(1, 48000, 48000);
+  for (const v of VOICE) BUF.push(await oc.decodeAudioData(await (await fetch(v)).arrayBuffer()));
+  let t = LEAD; START = BUF.map(b => { const s = t; t += b.duration + GAP; return s; });
+  DURATION = START[START.length - 1] + BUF[BUF.length - 1].duration + TAIL;
+  window.DURATION = DURATION; window.START = START; window.READY = true;
+})();
+LOADED.then(() => draw2(parseFloat(q.get("t") || "0")));
+
+// sound: the voice, and quiet synthesized music in a different key and rhythm from CryptoSunset's
+let AC, DEST;
+function music(at, out) {
+  const mg = AC.createGain(); mg.connect(out);
+  mg.gain.setValueAtTime(0, at); mg.gain.linearRampToValueAtTime(0.08, at + 2.5); mg.gain.setValueAtTime(0.08, at + DURATION - 3.5); mg.gain.linearRampToValueAtTime(0, at + DURATION);
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100; lp.connect(mg);
+  const chords = [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 261.6, 329.6], [110, 164.8, 220, 277.2]], bar = 4.0;
+  for (let b = 0; b * bar < DURATION; b++) {
+    const t0 = at + b * bar, ch = chords[b % 4];
+    for (const f of ch) for (const det of [-5, 5]) {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = f; o.detune.value = det;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.04, t0 + 1.2); g.gain.setValueAtTime(0.04, t0 + bar - 0.6); g.gain.linearRampToValueAtTime(0, t0 + bar + 0.5);
+      o.connect(g); g.connect(lp); o.start(t0); o.stop(t0 + bar + 0.6);
+    }
+    const bs = AC.createOscillator(), bg = AC.createGain(); bs.type = "sine"; bs.frequency.value = ch[0] / 2;
+    bg.gain.setValueAtTime(0, t0); bg.gain.linearRampToValueAtTime(0.2, t0 + 0.3); bg.gain.linearRampToValueAtTime(0, t0 + bar); bs.connect(bg); bg.connect(mg); bs.start(t0); bs.stop(t0 + bar + 0.1);
+    for (let k = 0; k < 6; k++) {
+      const tk = t0 + k * bar / 6, o = AC.createOscillator(), g = AC.createGain(); o.type = "sine"; o.frequency.value = ch[(k * 2) % 4] * 2;
+      g.gain.setValueAtTime(0.0001, tk); g.gain.exponentialRampToValueAtTime(0.03, tk + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tk + 0.45);
+      o.connect(g); g.connect(mg); o.start(tk); o.stop(tk + 0.5);
+    }
+  }
+}
+async function record(name) {
+  const st = document.getElementById("st");
+  AC = new AudioContext({sampleRate: 48000}); DEST = AC.createMediaStreamDestination(); await AC.suspend();
+  const out = AC.createGain(); out.connect(AC.destination); out.connect(DEST);
+  BUF.forEach((b, i) => { const s = AC.createBufferSource(); s.buffer = b; s.connect(out); s.start(START[i]); });
+  music(0, out);
+  const types = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', "video/mp4", "video/webm"];
+  const type = types.find(x => MediaRecorder.isTypeSupported(x));
+  const stream = new MediaStream([...C.captureStream(30).getVideoTracks(), ...DEST.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: +(q.get("br") || 14000000), audioBitsPerSecond: 192000});
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  draw2(0); rec.start(); await AC.resume();
+  await new Promise(res => { (function f() {
+    const T = AC.currentTime; draw2(Math.min(T, DURATION)); st.textContent = "recording " + T.toFixed(1) + " / " + DURATION.toFixed(1);
+    if (T < DURATION + 0.3) requestAnimationFrame(f); else res(); })(); });
+  rec.stop(); await done; AC.close();
+  const ext = type.includes("mp4") ? "mp4" : "webm";
+  const blob = new Blob(chunks, {type}), r = await fetch(`/save?name=${encodeURIComponent(name || "reachsight")}&ext=${ext}`, {method: "POST", body: blob});
+  return st.textContent = "saved " + type + " " + blob.size + " bytes: " + r.status;
+}
+window.record = record; window.draw2 = draw2;
+</script></body></html>

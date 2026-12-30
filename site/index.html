@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReachSight: which servers, and which AI, can the internet really reach?</title>
+<meta name="description" content="Free, open-source, offline attack path analysis for AWS, Azure and Google Cloud. Follows every path from the internet, gate by gate, and puts AI first.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'">
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#0a0f14;--card:#111922;--edge:#1f2c38;--ink:#eef6f4;--mute:#93a1ad;--acc:#2ee6c5;--red:#ff6b6b;--amb:#ffc35c}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--acc)}h1,h2,h3{font-family:Bahnschrift,"Segoe UI",system-ui,sans-serif;letter-spacing:-.3px;line-height:1.15}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+nav{display:flex;align-items:center;gap:12px;padding:20px 0}nav img{width:38px}nav b{font:700 22px Bahnschrift,"Segoe UI",sans-serif}
+nav .sp{flex:1}nav a{color:var(--mute);text-decoration:none;margin-left:18px;font-size:15px}nav a:hover{color:var(--ink)}
+.hero{padding:70px 0 40px;background:radial-gradient(900px 500px at 20% 0,rgba(46,230,197,.10),transparent 70%)}
+.hero h1{font-size:clamp(38px,6vw,68px);margin:0 0 18px}.hero h1 span{color:var(--acc)}
+.hero p{font-size:20px;color:var(--mute);max-width:760px;margin:0 0 30px}
+.btn{display:inline-block;padding:13px 22px;border-radius:10px;font-weight:600;text-decoration:none;margin:0 10px 10px 0}
+.btn.p{background:var(--acc);color:#06211c}.btn.s{border:1px solid var(--edge);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.chips span{border:1px solid var(--edge);border-radius:99px;padding:5px 14px;font-size:14px;color:var(--mute)}
+.shot{border:1px solid var(--edge);border-radius:14px;width:100%;display:block;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+section{padding:60px 0}h2{font-size:38px;margin:0 0 14px}.lead{color:var(--mute);font-size:19px;max-width:780px;margin:0 0 34px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:22px}.card p{margin:0;color:var(--mute)}
+.card.r{border-left:4px solid var(--red)}.card.b{border-left:4px solid #7ab8ff}
+.big{font:700 44px Bahnschrift,"Segoe UI",sans-serif;color:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center}@media(max-width:860px){.two{grid-template-columns:1fr}}
+ol.gates{counter-reset:g;list-style:none;padding:0;margin:0}ol.gates li{counter-increment:g;padding:10px 0 10px 46px;position:relative;border-bottom:1px solid var(--edge);color:var(--mute)}
+ol.gates li:before{content:counter(g);position:absolute;left:0;top:9px;width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--acc);color:var(--acc);text-align:center;font-size:14px;line-height:28px}
+ol.gates b{color:var(--ink)}
+pre{background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:18px;overflow:auto;font:14.5px/1.7 "Cascadia Mono",Consolas,monospace;color:#cfe}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 12px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600;font-size:14px}
+video{width:100%;border-radius:14px;border:1px solid var(--edge);background:#000}
+footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid var(--edge)}
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+  <nav><img src="logo.png" alt=""><b>ReachSight</b><span class="sp"></span>
+    <a href="#why">Why</a><a href="#how">How it works</a><a href="#tested">Tested</a><a href="#start">Get started</a></nav>
+  <h1>Which servers, and which AI,<br><span>can the internet really reach?</span></h1>
+  <p>ReachSight follows every path in from the internet, through each firewall rule, route, peering link, load balancer
+    and port forward, checks the reply can get back out, and tells you what is really open. AI assets come first.</p>
+  <a class="btn p" href="#start">Get started</a><a class="btn s" href="https://github.com/Madhubabu16j/ReachSight">Source on GitHub</a>
+  <div class="chips"><span>AWS · Azure · Google Cloud</span><span>Free and open source (MIT)</span><span>Works offline</span>
+    <span>Read-only</span><span>No paid AI</span><span>Windows · Linux · macOS</span></div>
+</div></div>
+
+<div class="wrap"><img class="shot" src="screenshots/app.png" alt="The ReachSight app on its demo estate: 11 public addresses checked, 8 servers reachable, 4 AI assets, 1 managed AI service open to everyone"></div>
+
+<section id="video"><div class="wrap">
+  <h2>Two minutes, everything it does</h2>
+  <video controls preload="metadata" poster="screenshots/app.png" src="reachsight-video.mp4"></video>
+</div></section>
+
+<section id="why"><div class="wrap">
+  <h2>"Has a public IP" is the wrong question</h2>
+  <p class="lead">Most tools list resources with a public address. That list is wrong in both directions, and AI made it urgent.</p>
+  <div class="grid">
+    <div class="card b"><h3>Public IP, unreachable</h3><p>The server's replies leave through a NAT gateway or a different firewall, so no connection ever completes.</p></div>
+    <div class="card r"><h3>No public IP, wide open</h3><p>A forwarding rule on a hub firewall, two networks away, sends port 1433 straight to a database.</p></div>
+    <div class="card r"><h3>175,108 open AI servers</h3><p>Ollama servers open to anyone, counted by SentinelLABS and Censys in January 2026. ShadowRay showed what happens next.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap two">
+  <div>
+    <h2>Every gate, in plain words</h2>
+    <p class="lead">Pick any finding and see the exact path, so you know which rule to change. This one is a database with no public address:</p>
+    <ol class="gates">
+      <li><b>arrives</b> at public address 52.1.1.1</li>
+      <li><b>forwarded</b> by rule dnat-sql on the hub firewall</li>
+      <li><b>routed</b> by the peering route to 10.20.0.0/16</li>
+      <li><b>crosses</b> the peering link into the spoke network</li>
+      <li><b>allowed</b> by rule AllowVnetInBound on the database's NSG</li>
+      <li><b>the reply gets back out</b> through the same firewall, so the connection works</li>
+    </ol>
+  </div>
+  <img class="shot" src="screenshots/gates.png" alt="A finding with every gate listed in order">
+</div></section>
+
+<section><div class="wrap two">
+  <img class="shot" src="screenshots/managed.png" alt="Managed AI services: open, restricted, private">
+  <div>
+    <h2>AI first</h2>
+    <p class="lead">Servers are labelled AI only with reasons you can check: GPU sizes on all three clouds, AI images, names and tags, and ports that belong to AI tools (Ollama, Ray, Qdrant, Milvus). An ordinary web server on port 8000 is not flagged.</p>
+    <p class="lead">Azure OpenAI, AI Search and Machine Learning workspaces are marked open, restricted or private.</p>
+  </div>
+</div></section>
+
+<section id="tested"><div class="wrap">
+  <h2>Checked twice, by programs that share no code</h2>
+  <p class="lead">The engine works on whole sets of traffic. A separate reference checker follows one packet at a time. A random-network generator pits them against each other.</p>
+  <div class="grid">
+    <div class="card"><div class="big">1,000,000</div><p>random networks</p></div>
+    <div class="card"><div class="big">59,825,832</div><p>packets, every one checked by both: 0 disagreements</p></div>
+    <div class="card"><div class="big">12 / 12</div><p>bugs planted on purpose, all caught by the same test</p></div>
+    <div class="card"><div class="big">0</div><p>crashes on about 4,500 damaged export files</p></div>
+  </div>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <h2>Get started</h2>
+  <table>
+    <tr><th>You have</th><th>Get</th></tr>
+    <tr><td>Windows</td><td><code>ReachSight-1.0.0-windows-x64.exe</code> from Releases. The app and the command line in one program; Python is not needed.</td></tr>
+    <tr><td>Windows, Linux or macOS with Python 3.10+</td><td><code>pipx install reachsight-1.0.0-py3-none-any.whl</code>, from Releases.</td></tr>
+  </table>
+  <pre>reachsight demo                                        # a built-in estate across AWS, Azure and Google Cloud
+reachsight export aws --out aws-export --region eu-west-1   # read-only, with your own login
+reachsight scan aws-export azure-export gcp-export --out report.html
+reachsight scan aws-export --fail-on ai                # exit code 1 if any AI asset is reachable</pre>
+  <p class="lead">It is a desktop and command-line tool. There is no phone version.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What it will not tell you</h2>
+  <div class="grid">
+    <div class="card"><h3>Is anything listening?</h3><p>It reads configuration. The optional Prove mode opens plain TCP connections to your own exported addresses, only when you ask.</p></div>
+    <div class="card"><h3>Who can sign in?</h3><p>Identity, keys and passwords are out of scope.</p></div>
+    <div class="card"><h3>What it can't see inside</h3><p>Third-party firewalls, VPNs, appliances: marked UNKNOWN, never safe.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">ReachSight is free and open source under the MIT licence. Copyright © 2026 Madhu Babu K.
+  It works offline from export files and sends nothing anywhere.</div></footer>
+</body>
+</html>

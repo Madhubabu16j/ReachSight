@@ -30,6 +30,14 @@ def main():
             root.after(300, snap)
             return
         app.nb.select(tab)
+        if len(sys.argv) > 3:  # select a finding row, and give the gate list room
+            kid = app.tree.get_children()[int(sys.argv[3])]
+            app.tree.selection_set(kid)
+            app.tree.see(kid)
+            app.show()
+            root.update()
+            app.tree.master.paneconfigure(app.detail, height=420)
+            root.update()
         root.lift()
         root.attributes("-topmost", True)
         root.update()

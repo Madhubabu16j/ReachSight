@@ -8,3 +8,5 @@ dist/
 BUILD-PROMPT.md
 video/build/
 video/voice/
+video/out/
+site/*.mp4
