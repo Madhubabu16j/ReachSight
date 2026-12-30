@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml"]
-  release:
-    types: [published]
+  # Only main may publish the site (github-pages environment rule), so a release does not trigger this:
+  # after a new release with a new video, use "Run workflow" here.
   workflow_dispatch:
 
 permissions:
