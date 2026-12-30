@@ -21,6 +21,31 @@ def src_text(intervals, fam):
     return ", ".join(cidrs[:4]) + (f" (+{len(cidrs) - 4} more)" if len(cidrs) > 4 else "")
 
 
+def describe(step):
+    """One path step -> plain words. Unknown shapes are shown as they are."""
+    kind, _, rest = step.partition(":")
+    if kind == "public":
+        return f"arrives at public address {rest}"
+    if kind == "endpoint":
+        return f"reaches the server's network card {rest}"
+    if kind == "device":
+        dev, sep, rule = rest.rpartition(":") if rest.count(":") >= 2 else (rest, "", "")
+        return f"forwarded by rule {rule} on {dev}" if sep else f"enters {rest} (firewall, load balancer or gateway)"
+    if kind == "filter":
+        flt, _, rule = rest.rpartition(":")
+        what = "no rule matched: the default lets it through" if rule == "default" else f"rule {rule} allows it"
+        return f"{what}  [{flt}]"
+    if kind == "route":
+        table, _, route = rest.partition(":")
+        return f"routed by {route}  [{table}]"
+    if kind == "link":
+        return f"crosses the network link {rest}"
+    if kind == "return":
+        table, _, route = rest.partition(":")
+        return f"the reply goes back out by {route}  [{table}], so the connection works"
+    return step
+
+
 def build(topo, regions):
     by_target = {}
     for r in regions:

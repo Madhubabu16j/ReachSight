@@ -1,0 +1,309 @@
+{
+ "projects": {
+  "p1": {
+   "networks": [
+    {
+     "name": "vpc",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc"
+    }
+   ],
+   "subnetworks": [
+    {
+     "name": "sub-a",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1/subnetworks/sub-a",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "region": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1",
+     "ipCidrRange": "10.10.0.0/24"
+    }
+   ],
+   "instances": [
+    {
+     "name": "jupyter",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instances/jupyter",
+     "networkInterfaces": [
+      {
+       "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+       "subnetwork": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1/subnetworks/sub-a",
+       "networkIP": "10.10.0.2",
+       "accessConfigs": [
+        {
+         "name": "External NAT",
+         "natIP": "34.1.1.1"
+        }
+       ]
+      }
+     ],
+     "tags": {
+      "items": [
+       "notebook"
+      ]
+     },
+     "serviceAccounts": [
+      {
+       "email": "sa@p1.iam.gserviceaccount.com"
+      }
+     ],
+     "machineType": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/machineTypes/e2-medium"
+    },
+    {
+     "name": "gpu",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instances/gpu",
+     "networkInterfaces": [
+      {
+       "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+       "subnetwork": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1/subnetworks/sub-a",
+       "networkIP": "10.10.0.3"
+      }
+     ],
+     "tags": {
+      "items": [
+       "gpu"
+      ]
+     },
+     "serviceAccounts": [
+      {
+       "email": "sa@p1.iam.gserviceaccount.com"
+      }
+     ],
+     "machineType": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/machineTypes/a2-highgpu-1g",
+     "guestAccelerators": [
+      {
+       "acceleratorType": "nvidia-tesla-a100",
+       "acceleratorCount": 1
+      }
+     ]
+    },
+    {
+     "name": "db",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instances/db",
+     "networkInterfaces": [
+      {
+       "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+       "subnetwork": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1/subnetworks/sub-a",
+       "networkIP": "10.10.0.4",
+       "accessConfigs": [
+        {
+         "name": "External NAT",
+         "natIP": "34.3.3.3"
+        }
+       ]
+      }
+     ],
+     "tags": {
+      "items": [
+       "db"
+      ]
+     },
+     "serviceAccounts": [
+      {
+       "email": "sa@p1.iam.gserviceaccount.com"
+      }
+     ],
+     "machineType": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/machineTypes/e2-medium"
+    },
+    {
+     "name": "iso",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instances/iso",
+     "networkInterfaces": [
+      {
+       "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+       "subnetwork": "https://www.googleapis.com/compute/v1/projects/p1/regions/europe-west1/subnetworks/sub-a",
+       "networkIP": "10.10.0.5",
+       "accessConfigs": [
+        {
+         "name": "External NAT",
+         "natIP": "34.4.4.4"
+        }
+       ]
+      }
+     ],
+     "tags": {
+      "items": [
+       "isolated",
+       "notebook"
+      ]
+     },
+     "serviceAccounts": [
+      {
+       "email": "sa@p1.iam.gserviceaccount.com"
+      }
+     ],
+     "machineType": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/machineTypes/e2-medium"
+    }
+   ],
+   "firewalls": [
+    {
+     "name": "default-allow-ssh",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "direction": "INGRESS",
+     "priority": 65534,
+     "sourceRanges": [
+      "0.0.0.0/0"
+     ],
+     "allowed": [
+      {
+       "IPProtocol": "tcp",
+       "ports": [
+        "22"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "allow-jupyter",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "direction": "INGRESS",
+     "priority": 1000,
+     "sourceRanges": [
+      "0.0.0.0/0"
+     ],
+     "allowed": [
+      {
+       "IPProtocol": "tcp",
+       "ports": [
+        "8888"
+       ]
+      }
+     ],
+     "targetTags": [
+      "notebook"
+     ]
+    },
+    {
+     "name": "allow-gfe",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "direction": "INGRESS",
+     "priority": 1000,
+     "sourceRanges": [
+      "130.211.0.0/22",
+      "35.191.0.0/16"
+     ],
+     "allowed": [
+      {
+       "IPProtocol": "tcp",
+       "ports": [
+        "8000"
+       ]
+      }
+     ],
+     "targetTags": [
+      "gpu"
+     ]
+    },
+    {
+     "name": "allow-db",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "direction": "INGRESS",
+     "priority": 900,
+     "sourceRanges": [
+      "0.0.0.0/0"
+     ],
+     "allowed": [
+      {
+       "IPProtocol": "tcp",
+       "ports": [
+        "5432"
+       ]
+      }
+     ],
+     "targetTags": [
+      "db"
+     ]
+    },
+    {
+     "name": "deny-db",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "direction": "INGRESS",
+     "priority": 900,
+     "sourceRanges": [
+      "0.0.0.0/0"
+     ],
+     "denied": [
+      {
+       "IPProtocol": "tcp",
+       "ports": [
+        "5432"
+       ]
+      }
+     ],
+     "targetTags": [
+      "db"
+     ]
+    }
+   ],
+   "routes": [
+    {
+     "name": "default-route-internet",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "destRange": "0.0.0.0/0",
+     "priority": 1000,
+     "nextHopGateway": "https://www.googleapis.com/compute/v1/projects/p1/global/gateways/default-internet-gateway"
+    },
+    {
+     "name": "isolated-via-appliance",
+     "network": "https://www.googleapis.com/compute/v1/projects/p1/global/networks/vpc",
+     "destRange": "0.0.0.0/0",
+     "priority": 100,
+     "tags": [
+      "isolated"
+     ],
+     "nextHopIp": "10.10.0.99"
+    }
+   ],
+   "instance_groups": [
+    {
+     "name": "ig-gpu",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instanceGroups/ig-gpu",
+     "namedPorts": [
+      {
+       "name": "http",
+       "port": 8000
+      }
+     ],
+     "instances": [
+      {
+       "instance": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instances/gpu"
+      }
+     ]
+    }
+   ],
+   "backend_services": [
+    {
+     "name": "be-gpu",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/global/backendServices/be-gpu",
+     "portName": "http",
+     "backends": [
+      {
+       "group": "https://www.googleapis.com/compute/v1/projects/p1/zones/europe-west1-b/instanceGroups/ig-gpu"
+      }
+     ]
+    }
+   ],
+   "url_maps": [
+    {
+     "name": "um",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/global/urlMaps/um",
+     "defaultService": "https://www.googleapis.com/compute/v1/projects/p1/global/backendServices/be-gpu"
+    }
+   ],
+   "target_http_proxies": [
+    {
+     "name": "px",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/global/targetHttpProxies/px",
+     "urlMap": "https://www.googleapis.com/compute/v1/projects/p1/global/urlMaps/um"
+    }
+   ],
+   "forwarding_rules": [
+    {
+     "name": "fr-gpu",
+     "selfLink": "https://www.googleapis.com/compute/v1/projects/p1/global/forwardingRules/fr-gpu",
+     "IPAddress": "34.2.2.2",
+     "IPProtocol": "TCP",
+     "portRange": "80-80",
+     "loadBalancingScheme": "EXTERNAL_MANAGED",
+     "target": "https://www.googleapis.com/compute/v1/projects/p1/global/targetHttpProxies/px"
+    }
+   ]
+  }
+ }
+}

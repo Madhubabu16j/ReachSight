@@ -1,68 +1,119 @@
-"""reachsight scan --azure <folder> | --aws <folder> | --gcp <folder> | --model <model.json>   [--save-model out.json]"""
+"""ReachSight command line.
+
+    reachsight                          open the app
+    reachsight scan EXPORT [EXPORT...]  read AWS, Azure or Google Cloud exports (found automatically) and report
+    reachsight demo                     the same on the built-in demo estate (AWS · Azure · Google Cloud)
+    reachsight prove EXPORT --i-own-these   optional: confirm open paths with plain TCP connections
+    reachsight ask EXPORT "question"    optional: ask a model running on this computer (Ollama)
+"""
 import argparse
 import json
 import sys
 
-from . import engine, findings, ir
+from . import __version__, engine, findings, ir, load
+
+FORMATS = ("text", "html", "json", "csv", "sarif")
+
+
+def report_body(fmt, topo, regions, warnings, sources=()):
+    if fmt == "text":
+        return findings.text(topo, regions, warnings)
+    if fmt == "html":
+        from . import html
+        return html.render(topo, regions, warnings, sources)
+    from . import report
+    return report.WRITERS[fmt](topo, regions, warnings)
+
+
+def analyse(paths, save_model=None):
+    raw, warnings, kinds = load.load(paths)
+    if save_model:
+        with open(save_model, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh, indent=1)
+    topo = ir.load(raw)
+    return topo, engine.analyse(topo), warnings, kinds
+
+
+def _fmt_from_name(name):
+    ext = name.lower().rsplit(".", 1)[-1]
+    return {"htm": "html", "html": "html", "json": "json", "csv": "csv", "sarif": "sarif"}.get(ext)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="reachsight", description="Which servers can the internet really reach, gate by gate.")
-    sp = ap.add_subparsers(dest="cmd", required=True)
-    sc = sp.add_parser("scan", help="analyse an export folder or a saved model (offline, read-only)")
-    src = sc.add_mutually_exclusive_group(required=True)
-    src.add_argument("--azure", metavar="FOLDER", help="folder written by export/azure_export.py")
-    src.add_argument("--aws", metavar="FOLDER", help="folder written by export/aws_export.py")
-    src.add_argument("--gcp", metavar="FOLDER", help="folder written by export/gcp_export.py")
-    src.add_argument("--model", metavar="FILE", help="a ReachSight model JSON (reachsight-ir/1)")
-    sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
-    sc.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text")
-    sc.add_argument("--out", metavar="FILE", help="write the report to FILE instead of the screen")
+    ap = argparse.ArgumentParser(prog="reachsight", description="Which servers, and which AI, can the internet really "
+                                 "reach? Offline and read-only, for AWS · Azure · Google Cloud.")
+    ap.add_argument("--version", action="version", version=f"ReachSight {__version__}")
+    sp = ap.add_subparsers(dest="cmd")
+    for name, hlp in (("scan", "analyse export folders or saved models"), ("demo", "analyse the built-in demo estate")):
+        sc = sp.add_parser(name, help=hlp)
+        if name == "scan":
+            sc.add_argument("paths", nargs="+", metavar="EXPORT", help="export folder or file (AWS, Azure, Google Cloud, or a saved model)")
+        sc.add_argument("--format", choices=FORMATS, help="default: text on screen, or taken from --out's extension")
+        sc.add_argument("--out", metavar="FILE", help="write the report to FILE")
+        sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
+        sc.add_argument("--fail-on", choices=["reachable", "ai", "never"], default="never",
+                        help="exit code 1 if anything reachable / any AI asset reachable (for pipelines)")
+    pr = sp.add_parser("prove", help="optional: TCP-connect to the open paths (your own addresses only)")
+    pr.add_argument("paths", nargs="+", metavar="EXPORT")
+    pr.add_argument("--i-own-these", action="store_true", help="required: you own or may test these addresses")
+    ak = sp.add_parser("ask", help="optional: ask a local Ollama model about the report")
+    ak.add_argument("paths", nargs="+", metavar="EXPORT", help="exports, then the question as the last argument")
+    ak.add_argument("--model", help="Ollama model name (default: the first one installed)")
+    sp.add_parser("gui", help="open the app")
     a = ap.parse_args(argv)
 
+    if a.cmd in (None, "gui"):
+        from . import gui
+        return gui.main()
+
     from .collect import CollectError
-    warnings = []
+    paths = load.demo_paths() if a.cmd == "demo" else a.paths
+    question = None
+    if a.cmd == "ask":
+        if len(paths) < 2:
+            ap.error("ask needs at least one export and a question")
+        paths, question = paths[:-1], paths[-1]
     try:
-        raw, warnings = load_input(a)
-    except (CollectError, OSError, ValueError) as e:
+        topo, regions, warnings, kinds = analyse(paths, getattr(a, "save_model", None))
+    except (CollectError, ir.IRError, OSError, ValueError) as e:
         print(f"reachsight: {e}", file=sys.stderr)
         return 2
-    if a.save_model:
-        with open(a.save_model, "w", encoding="utf-8") as fh:
-            json.dump(raw, fh, indent=1)
-    try:
-        topo = ir.load(raw)
-    except ir.IRError as e:
-        print(f"reachsight: {e}", file=sys.stderr)
-        return 2
-    regions = engine.analyse(topo)
-    if a.format == "text":
-        body = findings.text(topo, regions, warnings)
-    else:
-        from . import report
-        body = report.WRITERS[a.format](topo, regions, warnings)
+
+    if a.cmd == "prove":
+        from . import prove
+        try:
+            prove.run(topo, regions, a.i_own_these)
+        except PermissionError as e:
+            print(f"reachsight: {e}", file=sys.stderr)
+            return 2
+        return 0
+    if a.cmd == "ask":
+        from . import ask
+        try:
+            model, answer = ask.ask(question, topo, regions, warnings, a.model)
+        except (RuntimeError, ValueError, OSError) as e:
+            print(f"reachsight: {e}", file=sys.stderr)
+            return 2
+        print(f"[{model}, running on this computer]\n{answer}")
+        return 0
+
+    fmt = a.format or (_fmt_from_name(a.out) if a.out else None) or "text"
+    body = report_body(fmt, topo, regions, warnings, [p for p, _ in kinds] if a.cmd == "scan" else ["built-in demo"])
     if a.out:
         with open(a.out, "w", encoding="utf-8", newline="") as fh:
             fh.write(body)
         print(f"wrote {a.out}")
     else:
-        print(body)
+        try:
+            print(body)
+        except BrokenPipeError:
+            pass
+    if a.fail_on != "never":
+        fs = [f for f in findings.build(topo, regions) if f.status != "blocked"]
+        if a.fail_on == "ai":
+            fs = [f for f in fs if f.ai] + [m for m in getattr(topo, "managed", []) if m.get("public") == "open"]
+        return 1 if fs else 0
     return 0
-
-
-def load_input(a):
-    if a.azure:
-        from .collect import azure
-        return azure.convert_folder(a.azure)
-    if a.aws:
-        from .collect import aws
-        return aws.convert_folder(a.aws)
-    if a.gcp:
-        from .collect import gcp
-        return gcp.convert_folder(a.gcp)
-    with open(a.model, encoding="utf-8") as fh:
-        raw = json.load(fh)
-    return raw, raw.get("warnings", [])
 
 
 if __name__ == "__main__":

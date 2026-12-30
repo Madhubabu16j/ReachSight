@@ -47,8 +47,8 @@ class Reports(unittest.TestCase):
     def test_cli_formats_and_bad_input(self):
         fixture = os.path.join(HERE, "fixtures", "gcp")
         for fmt in ("text", "json", "csv", "sarif"):
-            self.assertEqual(main(["scan", "--gcp", fixture, "--format", fmt, "--out", os.devnull]), 0)
-        self.assertEqual(main(["scan", "--gcp", os.path.join(HERE, "no-such-folder")]), 2)
+            self.assertEqual(main(["scan", fixture, "--format", fmt, "--out", os.devnull]), 0)
+        self.assertEqual(main(["scan", os.path.join(HERE, "no-such-folder")]), 2)
 
 
 if __name__ == "__main__":

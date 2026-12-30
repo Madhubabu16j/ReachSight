@@ -205,7 +205,7 @@ class Gcp:
                           "folder membership of projects is not exported, so it is left out")
         if not self.data.get("hierarchical_policies"):
             self.warn("hierarchical firewall policies were not exported (needs --organization); if your organization "
-                      "uses them, some findings may be open in the model but closed in reality")
+                      "uses them, their rules run first and can close or open paths, so findings may differ from reality")
         self.order = {nk: n.get("networkFirewallPolicyEnforcementOrder", "AFTER_CLASSIC_FIREWALL") for nk, n in nets.items()}
         self.inst_index = []
         for i in self.all("instances"):

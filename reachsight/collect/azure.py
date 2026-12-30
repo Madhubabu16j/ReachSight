@@ -29,7 +29,7 @@ NSG_DEFAULTS = [
 
 
 def low(x):
-    return (x or "").lower()
+    return str(x or "").lower()
 
 
 def short(arm_id):

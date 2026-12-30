@@ -1,0 +1,455 @@
+{
+ "regions": {
+  "eu-west-1": {
+   "vpcs": [
+    {
+     "VpcId": "vpc-1",
+     "CidrBlock": "10.5.0.0/16"
+    }
+   ],
+   "subnets": [
+    {
+     "SubnetId": "subnet-pub",
+     "VpcId": "vpc-1",
+     "CidrBlock": "10.5.1.0/24"
+    },
+    {
+     "SubnetId": "subnet-priv",
+     "VpcId": "vpc-1",
+     "CidrBlock": "10.5.2.0/24"
+    }
+   ],
+   "route_tables": [
+    {
+     "RouteTableId": "rtb-main",
+     "VpcId": "vpc-1",
+     "Associations": [
+      {
+       "Main": true
+      }
+     ],
+     "Routes": [
+      {
+       "DestinationCidrBlock": "10.5.0.0/16",
+       "GatewayId": "local"
+      },
+      {
+       "DestinationCidrBlock": "0.0.0.0/0",
+       "NatGatewayId": "nat-1"
+      }
+     ]
+    },
+    {
+     "RouteTableId": "rtb-pub",
+     "VpcId": "vpc-1",
+     "Associations": [
+      {
+       "SubnetId": "subnet-pub"
+      }
+     ],
+     "Routes": [
+      {
+       "DestinationCidrBlock": "10.5.0.0/16",
+       "GatewayId": "local"
+      },
+      {
+       "DestinationCidrBlock": "0.0.0.0/0",
+       "GatewayId": "igw-1"
+      }
+     ]
+    }
+   ],
+   "network_acls": [
+    {
+     "NetworkAclId": "acl-1",
+     "Entries": [
+      {
+       "RuleNumber": 100,
+       "Protocol": "-1",
+       "RuleAction": "allow",
+       "Egress": false,
+       "CidrBlock": "0.0.0.0/0"
+      },
+      {
+       "RuleNumber": 100,
+       "Protocol": "-1",
+       "RuleAction": "allow",
+       "Egress": true,
+       "CidrBlock": "0.0.0.0/0"
+      },
+      {
+       "RuleNumber": 32767,
+       "Protocol": "-1",
+       "RuleAction": "deny",
+       "Egress": false,
+       "CidrBlock": "0.0.0.0/0"
+      },
+      {
+       "RuleNumber": 32767,
+       "Protocol": "-1",
+       "RuleAction": "deny",
+       "Egress": true,
+       "CidrBlock": "0.0.0.0/0"
+      }
+     ],
+     "Associations": [
+      {
+       "SubnetId": "subnet-pub"
+      },
+      {
+       "SubnetId": "subnet-priv"
+      }
+     ]
+    }
+   ],
+   "security_groups": [
+    {
+     "GroupId": "sg-web",
+     "IpPermissions": [
+      {
+       "IpProtocol": "tcp",
+       "FromPort": 22,
+       "ToPort": 22,
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ],
+       "UserIdGroupPairs": []
+      }
+     ],
+     "IpPermissionsEgress": [
+      {
+       "IpProtocol": "-1",
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "GroupId": "sg-alb",
+     "IpPermissions": [
+      {
+       "IpProtocol": "tcp",
+       "FromPort": 443,
+       "ToPort": 443,
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ],
+       "UserIdGroupPairs": []
+      }
+     ],
+     "IpPermissionsEgress": [
+      {
+       "IpProtocol": "-1",
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "GroupId": "sg-app",
+     "IpPermissions": [
+      {
+       "IpProtocol": "tcp",
+       "FromPort": 8080,
+       "ToPort": 8080,
+       "IpRanges": [],
+       "UserIdGroupPairs": [
+        {
+         "GroupId": "sg-alb"
+        }
+       ]
+      }
+     ],
+     "IpPermissionsEgress": [
+      {
+       "IpProtocol": "-1",
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "GroupId": "sg-gpu",
+     "IpPermissions": [
+      {
+       "IpProtocol": "tcp",
+       "FromPort": 11434,
+       "ToPort": 11434,
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ],
+       "UserIdGroupPairs": []
+      }
+     ],
+     "IpPermissionsEgress": [
+      {
+       "IpProtocol": "-1",
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "GroupId": "sg-db",
+     "IpPermissions": [
+      {
+       "IpProtocol": "tcp",
+       "FromPort": 5432,
+       "ToPort": 5432,
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ],
+       "UserIdGroupPairs": []
+      }
+     ],
+     "IpPermissionsEgress": [
+      {
+       "IpProtocol": "-1",
+       "IpRanges": [
+        {
+         "CidrIp": "0.0.0.0/0"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "network_interfaces": [
+    {
+     "NetworkInterfaceId": "eni-web",
+     "SubnetId": "subnet-pub",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.1.10",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.1.10",
+       "Primary": true,
+       "Association": {
+        "PublicIp": "54.1.1.1"
+       }
+      }
+     ],
+     "Groups": [
+      {
+       "GroupId": "sg-web"
+      }
+     ],
+     "Description": "",
+     "InterfaceType": "interface",
+     "Attachment": {
+      "InstanceId": "i-web",
+      "DeviceIndex": 0
+     }
+    },
+    {
+     "NetworkInterfaceId": "eni-app",
+     "SubnetId": "subnet-priv",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.2.20",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.2.20",
+       "Primary": true
+      }
+     ],
+     "Groups": [
+      {
+       "GroupId": "sg-app"
+      }
+     ],
+     "Description": "",
+     "InterfaceType": "interface",
+     "Attachment": {
+      "InstanceId": "i-app",
+      "DeviceIndex": 0
+     }
+    },
+    {
+     "NetworkInterfaceId": "eni-gpu",
+     "SubnetId": "subnet-priv",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.2.30",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.2.30",
+       "Primary": true
+      }
+     ],
+     "Groups": [
+      {
+       "GroupId": "sg-gpu"
+      }
+     ],
+     "Description": "",
+     "InterfaceType": "interface",
+     "Attachment": {
+      "InstanceId": "i-gpu",
+      "DeviceIndex": 0
+     }
+    },
+    {
+     "NetworkInterfaceId": "eni-db",
+     "SubnetId": "subnet-priv",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.2.40",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.2.40",
+       "Primary": true,
+       "Association": {
+        "PublicIp": "54.4.4.4"
+       }
+      }
+     ],
+     "Groups": [
+      {
+       "GroupId": "sg-db"
+      }
+     ],
+     "Description": "",
+     "InterfaceType": "interface",
+     "Attachment": {
+      "InstanceId": "i-db",
+      "DeviceIndex": 0
+     }
+    },
+    {
+     "NetworkInterfaceId": "eni-alb",
+     "SubnetId": "subnet-pub",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.1.50",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.1.50",
+       "Primary": true,
+       "Association": {
+        "PublicIp": "54.2.2.2"
+       }
+      }
+     ],
+     "Groups": [
+      {
+       "GroupId": "sg-alb"
+      }
+     ],
+     "Description": "ELB app/web-alb/abc",
+     "InterfaceType": "interface"
+    },
+    {
+     "NetworkInterfaceId": "eni-nlb",
+     "SubnetId": "subnet-pub",
+     "VpcId": "vpc-1",
+     "PrivateIpAddress": "10.5.1.60",
+     "PrivateIpAddresses": [
+      {
+       "PrivateIpAddress": "10.5.1.60",
+       "Primary": true,
+       "Association": {
+        "PublicIp": "54.3.3.3"
+       }
+      }
+     ],
+     "Groups": [],
+     "Description": "ELB net/ollama-nlb/def",
+     "InterfaceType": "network_load_balancer"
+    }
+   ],
+   "load_balancers": [
+    {
+     "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:1:loadbalancer/app/web-alb/abc",
+     "LoadBalancerName": "web-alb",
+     "Type": "application",
+     "Scheme": "internet-facing",
+     "VpcId": "vpc-1",
+     "SecurityGroups": [
+      "sg-alb"
+     ],
+     "Listeners": [
+      {
+       "Port": 443,
+       "Protocol": "HTTPS",
+       "DefaultActions": [
+        {
+         "Type": "forward",
+         "TargetGroupArn": "tg-app"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:1:loadbalancer/net/ollama-nlb/def",
+     "LoadBalancerName": "ollama-nlb",
+     "Type": "network",
+     "Scheme": "internet-facing",
+     "VpcId": "vpc-1",
+     "Listeners": [
+      {
+       "Port": 11434,
+       "Protocol": "TCP",
+       "DefaultActions": [
+        {
+         "Type": "forward",
+         "TargetGroupArn": "tg-ollama"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "target_groups": [
+    {
+     "TargetGroupArn": "tg-app",
+     "TargetGroupName": "app",
+     "TargetType": "instance",
+     "Protocol": "HTTP",
+     "Port": 8080,
+     "Targets": [
+      {
+       "Target": {
+        "Id": "i-app",
+        "Port": 8080
+       }
+      }
+     ]
+    },
+    {
+     "TargetGroupArn": "tg-ollama",
+     "TargetGroupName": "ollama",
+     "TargetType": "instance",
+     "Protocol": "TCP",
+     "Port": 11434,
+     "Targets": [
+      {
+       "Target": {
+        "Id": "i-gpu",
+        "Port": 11434
+       }
+      }
+     ],
+     "Attributes": []
+    }
+   ]
+  }
+ }
+}

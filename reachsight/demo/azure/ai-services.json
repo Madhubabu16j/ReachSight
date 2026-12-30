@@ -1,0 +1,12 @@
+{"value": [
+ {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.CognitiveServices/accounts/aoai-chat-prod",
+  "name": "aoai-chat-prod", "type": "Microsoft.CognitiveServices/accounts", "kind": "OpenAI",
+  "properties": {"endpoint": "https://aoai-chat-prod.openai.azure.com/", "publicNetworkAccess": "Enabled"}},
+ {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.CognitiveServices/accounts/aoai-hr-private",
+  "name": "aoai-hr-private", "type": "Microsoft.CognitiveServices/accounts", "kind": "OpenAI",
+  "properties": {"publicNetworkAccess": "Disabled", "disableLocalAuth": true,
+                 "privateEndpointConnections": [{"id": "pe1"}]}},
+ {"id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Search/searchServices/srch-rag",
+  "name": "srch-rag", "type": "Microsoft.Search/searchServices",
+  "properties": {"publicNetworkAccess": "Enabled", "networkRuleSet": {"ipRules": [{"value": "203.0.113.10"}]}}}
+]}
