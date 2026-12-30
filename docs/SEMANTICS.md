@@ -15,7 +15,7 @@ IPv4 and all IPv6). Port lists are lists of `[lo, hi]` pairs, or `"*"` = `[[1, 6
 | network | `id`, `cidrs` |
 | subnet | `id`, `network`, `cidrs`, `route_table` (id or null), `in`, `out` (lists of filter ids) |
 | endpoint | `id`, `subnet`, `ips`, `in`, `out`, `asset` (optional) |
-| device | `id`, `kind` (`firewall`, `proxy`, `lb`, `opaque`), `subnet` (id or null = edge device outside every network), `ips`, `snat_ips` (optional, defaults to `ips`), `ephemeral` (`[lo, hi]`, default `[1024, 65535]`), `stateful` (bool), `direct` (bool, needs a subnet), `in`, `out`, `policy` (filter id or null), `rules` |
+| device | `id`, `kind` (`firewall`, `proxy`, `lb`, `opaque`), `subnet` (id or null = edge device outside every network), `ips`, `snat_ips` (optional, defaults to `ips`), `ephemeral` (`[lo, hi]`, default `[1024, 65535]`), `stateful` (bool), `direct` (bool, needs a subnet), `reply` (`route` or `platform`, default `route`), `in`, `out`, `policy` (filter id or null), `rules` |
 | device rule | `id`, `match` (`proto`, `src`, `sport`, `dst`, `dport`), `to` (list of `{ip, port}`; `port` null = keep), `snat` (bool), `skip_policy` (bool) |
 | public_ip | `ip`, `attached` (`endpoint:<id>` or `device:<id>`), `private_ip` (for endpoints) |
 | filter | `id`, `mode` (`first_match`, `deny_first`, `union`, `chain`), `stateful` (bool), `reply` (filter id, required when stateless), `intra_subnet` (bool), `default` (`allow`, `deny`, `next`), `rules`, `stages` (chain only) |
@@ -103,7 +103,9 @@ re-arrival (an edge device sending to a public IP) keeps the branch's anchor and
    dst := target ip (target must be the same family, otherwise blocked `device:<id>:family`); dport :=
    target port if given. If `snat`: src := the first of D.`snat_ips` (default D.ips) of that family (none → blocked
    `device:<id>:family`), sport := device-chosen,
-   anchor := `snat:<D>`. Else if D.stateful: anchor := `via:<D>`. Then, unless `skip_policy`, D.policy
+   anchor := `snat:<D>`. Else if D.reply is `platform` (the cloud returns replies through D whatever
+   the routes say, e.g. AWS Network Load Balancer): anchor := `platform`. Else if D.stateful: anchor :=
+   `via:<D>`. Then, unless `skip_policy`, D.policy
    (if any) is applied. Then *send from device*.
 4. Not owner (routed through D): kind must be `firewall`, else unknown `device:<id>:not-a-router`.
    D.policy must exist, else blocked `device:<id>:no-policy`; it is applied. If D.stateful: anchor :=
@@ -147,6 +149,7 @@ More than 64 hops → unknown `loop`.
 ## 6. Return check (at the endpoint)
 
 The reply leaves E.subnet (table T as in §5). Reply destination = the packet's current src.
+- anchor `platform`: always OK (the label is still the picked route, or `no-route`/`ecmp` as below).
 - anchor `internet`: the route picked for the reply destination must have next `internet`.
 - anchor `via:<D>`: the route must have next `device:<D>`.
 - anchor `snat:<D>` (reply goes to D's SNAT address): OK if next is `local` and D is in E's network;

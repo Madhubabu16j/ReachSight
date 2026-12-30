@@ -300,6 +300,8 @@ class Engine:
                         self.emit(nb, "blocked", f"device:{d.id}:family", m)
                         continue
                     nb = nb.but(src=s, sport=d.eph, anchor="snat:" + d.id)
+                elif d.platform_reply:
+                    nb = nb.but(anchor="platform")
                 elif d.stateful:
                     nb = nb.but(anchor="via:" + d.id)
                 pieces = [(m, nb)]
@@ -488,6 +490,8 @@ class Engine:
         kind, _, ref = r.next.partition(":")
         if br.anchor == "internet":
             return r.next == "internet"
+        if br.anchor == "platform":
+            return True
         mode, _, did = br.anchor.partition(":")
         d = self.t.devices[did]
         if d.subnet is None:
