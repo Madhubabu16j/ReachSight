@@ -40,6 +40,8 @@ model cannot see inside (UNKNOWN). Every one of them got the same answer from bo
 |---|---|---|---|---|
 | Mutants (10,000 networks) | engine core | 10,000 | | all 12 bugs caught |
 | Full run (8 cores, 40 min) | `b1bd81f` | 1,000,000 | 59,825,832 | **0** |
+| 1.1.0, with NAT-gateway routes | `1937053` | 200,000 | 12,312,869 | **0** |
+| 1.1.0 mutants (3,000 networks) | `1937053` | 3,000 | | all 12 bugs caught |
 
 ## 3. Cloud translators against realistic exports
 
