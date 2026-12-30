@@ -1,4 +1,4 @@
-"""AWS → PathLens model. Reads the JSON written by export/aws_export.py (EC2 / ELBv2 describe output).
+"""AWS → ReachSight model. Reads the JSON written by export/aws_export.py (EC2 / ELBv2 describe output).
 
 AWS rules applied here (sources in docs/DESIGN.md section 8):
 - a public IP only works if the subnet's route table sends replies to an internet gateway (return check);
@@ -35,7 +35,7 @@ class Aws:
     def __init__(self, data):
         self.data = data
         self.warnings = []
-        self.ir = {"format": "pathlens-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
+        self.ir = {"format": "reachsight-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
                    "public_ips": [], "filters": [], "route_tables": [], "links": [], "routers": [], "assets": []}
         self.owned = {}
 

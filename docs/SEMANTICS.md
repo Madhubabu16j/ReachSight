@@ -1,7 +1,7 @@
-# PathLens engine contract (IR format `pathlens-ir/1`)
+# ReachSight engine contract (IR format `reachsight-ir/1`)
 
 This file is the single source of truth for what the engine computes. The engine
-(`pathlens/engine.py`) and the independent reference evaluator (`tests/reference_eval.py`) are both
+(`reachsight/engine.py`) and the independent reference evaluator (`tests/reference_eval.py`) are both
 written from this file and share no code. Cloud collectors translate Azure, AWS and Google Cloud into this
 format; every cloud-specific rule lives in a collector, never in the engine.
 

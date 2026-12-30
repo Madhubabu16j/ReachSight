@@ -1,4 +1,4 @@
-"""Read-only Google Cloud export for PathLens.
+"""Read-only Google Cloud export for ReachSight.
 
     gcloud auth login
     python export/gcp_export.py --out gcp-export --project my-host-project [--project ...] [--organization 1234]

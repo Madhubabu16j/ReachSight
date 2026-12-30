@@ -9,8 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import engine, ir  # noqa: E402
-from pathlens.collect import azure  # noqa: E402
+from reachsight import engine, ir  # noqa: E402
+from reachsight.collect import azure  # noqa: E402
 from test_engine import ask  # noqa: E402
 
 SUB = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/{rg}/providers/Microsoft.Network"

@@ -20,7 +20,7 @@ def as_dicts(topo, regions):
 
 def to_json(topo, regions, warnings=()):
     fs = as_dicts(topo, regions)
-    return json.dumps({"tool": "PathLens", "version": __version__, "format": "pathlens-report/1",
+    return json.dumps({"tool": "ReachSight", "version": __version__, "format": "reachsight-report/1",
                        "summary": {"public_addresses": len(topo.public),
                                    "reachable_targets": len({f["target"] for f in fs if f["status"] != "blocked"}),
                                    "ai_reachable": sum(1 for f in fs if f["status"] != "blocked" and f.get("ai"))},
@@ -89,7 +89,7 @@ def to_sarif(topo, regions, warnings=()):
                             "message": {"text": f"{m['name']} ({m.get('service')}) accepts connections from anyone on the internet"},
                             "locations": [{"logicalLocations": [{"name": str(m.get("id")), "kind": "resource"}]}]})
     return json.dumps({"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-                       "runs": [{"tool": {"driver": {"name": "PathLens", "version": __version__, "rules": rules}},
+                       "runs": [{"tool": {"driver": {"name": "ReachSight", "version": __version__, "rules": rules}},
                                  "results": results}]}, indent=1)
 
 

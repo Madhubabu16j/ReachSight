@@ -1,4 +1,4 @@
-"""pathlens scan --azure <folder> | --aws <folder> | --gcp <folder> | --model <model.json>   [--save-model out.json]"""
+"""reachsight scan --azure <folder> | --aws <folder> | --gcp <folder> | --model <model.json>   [--save-model out.json]"""
 import argparse
 import json
 import sys
@@ -7,14 +7,14 @@ from . import engine, findings, ir
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="pathlens", description="Which servers can the internet really reach, gate by gate.")
+    ap = argparse.ArgumentParser(prog="reachsight", description="Which servers can the internet really reach, gate by gate.")
     sp = ap.add_subparsers(dest="cmd", required=True)
     sc = sp.add_parser("scan", help="analyse an export folder or a saved model (offline, read-only)")
     src = sc.add_mutually_exclusive_group(required=True)
     src.add_argument("--azure", metavar="FOLDER", help="folder written by export/azure_export.py")
     src.add_argument("--aws", metavar="FOLDER", help="folder written by export/aws_export.py")
     src.add_argument("--gcp", metavar="FOLDER", help="folder written by export/gcp_export.py")
-    src.add_argument("--model", metavar="FILE", help="a PathLens model JSON (pathlens-ir/1)")
+    src.add_argument("--model", metavar="FILE", help="a ReachSight model JSON (reachsight-ir/1)")
     sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
     sc.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text")
     sc.add_argument("--out", metavar="FILE", help="write the report to FILE instead of the screen")
@@ -25,7 +25,7 @@ def main(argv=None):
     try:
         raw, warnings = load_input(a)
     except (CollectError, OSError, ValueError) as e:
-        print(f"pathlens: {e}", file=sys.stderr)
+        print(f"reachsight: {e}", file=sys.stderr)
         return 2
     if a.save_model:
         with open(a.save_model, "w", encoding="utf-8") as fh:
@@ -33,7 +33,7 @@ def main(argv=None):
     try:
         topo = ir.load(raw)
     except ir.IRError as e:
-        print(f"pathlens: {e}", file=sys.stderr)
+        print(f"reachsight: {e}", file=sys.stderr)
         return 2
     regions = engine.analyse(topo)
     if a.format == "text":

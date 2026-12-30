@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import engine, ir  # noqa: E402
-from pathlens import boxes as bx  # noqa: E402
+from reachsight import engine, ir  # noqa: E402
+from reachsight import boxes as bx  # noqa: E402
 from reference_eval import Ref  # noqa: E402
 
 REGRESSIONS = os.path.join(HERE, "fuzz_regressions")
@@ -41,7 +41,7 @@ MUTANTS = ["skip_nic", "allow_wins_tie", "no_reply_check", "owner_any_net", "no_
 def generate(seed):
     rnd = random.Random(seed)
     ch = rnd.choice
-    t = {"format": "pathlens-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
+    t = {"format": "reachsight-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
          "public_ips": [], "filters": [], "route_tables": [], "links": [], "routers": []}
     addrs = {4: [], 6: []}      # private addresses in use, for targets and rules
     subnets_by_net = collections.defaultdict(list)

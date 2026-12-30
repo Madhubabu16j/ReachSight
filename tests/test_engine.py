@@ -15,8 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import boxes as bx  # noqa: E402
-from pathlens import engine, ir  # noqa: E402
+from reachsight import boxes as bx  # noqa: E402
+from reachsight import engine, ir  # noqa: E402
 import fuzz  # noqa: E402
 from reference_eval import Ref  # noqa: E402
 
@@ -50,7 +50,7 @@ def table(tid, *routes):
 
 
 def base(**kw):
-    t = {"format": "pathlens-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
+    t = {"format": "reachsight-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
          "public_ips": [], "filters": [], "route_tables": [], "links": [], "routers": []}
     t.update(kw)
     return t

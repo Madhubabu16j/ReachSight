@@ -1,0 +1,71 @@
+# How ReachSight is tested
+
+ReachSight answers one question: "which of my servers can the internet actually reach?" A wrong "no" is the
+worst outcome, so every answer is checked by two independent methods.
+
+## 1. Two checkers that share no code
+
+- **The engine** (`reachsight/engine.py`) works on whole sets of traffic at once: every source address, every
+  port and both protocols together, IPv4 and IPv6 side by side. That makes it fast.
+- **The reference checker** (`tests/reference_eval.py`) follows one packet at a time, written separately
+  from the same rule book (`docs/SEMANTICS.md`).
+
+If both say the same thing for every packet we try, a bug would have to be in both, written twice in
+different ways. That is much less likely than a bug in one.
+
+## 2. The differential fuzzer
+
+`tests/fuzz.py` builds random networks: hub-and-spoke, peering, firewalls with port forwarding, load
+balancers, stateless lists, IPv6, routing loops and broken replies. It then asks both checkers about
+about 60 packets per network. Any difference is shrunk to the smallest network that still shows it, and saved
+in `tests/fuzz_regressions/` so it is re-tested forever.
+
+```
+python tests/fuzz.py --count 1000000 --workers 8
+```
+
+### Planted bugs: does the fuzzer catch mistakes?
+
+`--mutants` runs the engine with 12 deliberate bugs, one at a time: skipping the server firewall, allow
+beating deny at a tie, no reply check, wrong owner, no address translation, ignoring the "forwarded traffic"
+flag, no return check, shortest-prefix routing, default allow, ignoring priority, ignoring same-subnet rules,
+ignoring port forwarding. **All 12 were caught.** A test that cannot catch a planted bug proves nothing.
+
+### Results
+
+| Run | Code | Networks | Packets | Disagreements |
+|---|---|---|---|---|
+| Mutants (10,000 networks) | engine core | 10,000 | | all 12 bugs caught |
+| Full run | `b1bd81f` | FUZZ_N | FUZZ_P | FUZZ_D |
+
+## 3. Cloud translators against realistic exports
+
+Each cloud has a test estate written in that cloud's own export format (`tests/test_azure.py`,
+`test_aws.py`, `test_gcp.py`, saved under `tests/fixtures/`). These check known answers:
+
+- Azure: a port-forwarding rule hidden on a hub firewall reaches a database two networks away; a Standard
+  public IP with no firewall rules is closed; Ollama behind a load balancer is open.
+- AWS: a public IP on a server in a private subnet does not work (replies leave through the NAT gateway);
+  load balancer to app through a security-group reference; NLB replies; stateless list blocks replies.
+- Google Cloud: default-allow-ssh; deny wins a tie; a tagged route breaks an external IP; organization policy
+  runs first; GPU server behind a Google front end.
+
+## 4. Broken input
+
+`tests/test_collect_robust.py` damages each test estate 1,500 times (wrong types, missing fields, bad
+addresses) and checks that ReachSight either works or stops with a clear message. It must never crash.
+`tests/test_engine.py` does the same for the model loader.
+
+## 5. AI labels
+
+`tests/test_ai.py` checks that AI labels appear when they should (GPU sizes on all three clouds, Ollama,
+Ray, vector databases, AI images) and, as importantly, **stay quiet** for an ordinary web server, mail server
+or API on port 8000 with no other AI sign. Every label must carry its reasons.
+
+## What is not proven yet
+
+- Real cloud networks. The cloud rules come from official documentation (`docs/DESIGN.md` section 8), but
+  three behaviours still need a live test network: Azure peering flag direction, Google external IP replies
+  with no internet route, and AWS NLB replies for IP targets.
+- Anything listed as a warning in the report (Virtual WAN, AWS Network Firewall, gateway load balancers,
+  third-party firewalls). These are marked UNKNOWN, never "safe".

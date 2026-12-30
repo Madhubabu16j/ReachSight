@@ -1,4 +1,4 @@
-"""The cloud-neutral network model (format pathlens-ir/1). See docs/SEMANTICS.md.
+"""The cloud-neutral network model (format reachsight-ir/1). See docs/SEMANTICS.md.
 
 load() checks every reference and raises IRError with a plain message; it never guesses.
 """
@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 from . import boxes as bx
 
-FORMAT = "pathlens-ir/1"
+FORMAT = "reachsight-ir/1"
 FILTER_MODES = ("first_match", "deny_first", "union", "chain")
 ACTIONS = ("allow", "deny", "next")
 DEVICE_KINDS = ("firewall", "proxy", "lb", "opaque")

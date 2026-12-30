@@ -1,4 +1,4 @@
-# PathLens design note
+# ReachSight design note
 
 Status: draft 1, 2026-12-31. Written before any engine code. Nothing here is built yet.
 
@@ -17,7 +17,7 @@ collected in the last section; none of them will be relied on in code until chec
 ## 1. The one idea
 
 A packet from the internet reaches a server only if **every gate on its way says yes**.
-PathLens walks those gates in order, for every resource, in all three clouds, and records the gate that
+ReachSight walks those gates in order, for every resource, in all three clouds, and records the gate that
 said no (or that every gate said yes).
 
 ```
@@ -112,7 +112,7 @@ walk(node, traffic, path):
     never visit the same (node, traffic) twice  → loops cannot hang it
 ```
 
-"The one rule to change" = for each reachable path, the gate rules that allowed it; PathLens picks the one
+"The one rule to change" = for each reachable path, the gate rules that allowed it; ReachSight picks the one
 whose change breaks the most reachable paths while touching nothing else on the path (ties: prefer the rule
 closest to the target, then the narrower fix). The report shows the exact rule and the suggested new value.
 
@@ -127,7 +127,7 @@ Only the rules that decide reachability. Each line becomes a unit test.
 
 ### 3.1 Azure
 
-| Gate | Rule PathLens applies |
+| Gate | Rule ReachSight applies |
 |---|---|
 | Public IP on a NIC | entry straight to that NIC. **Standard SKU** public IPs are closed unless an NSG allows; **Basic** were open by default (Basic retired 2025-09-30 **(verify)**; still handled for old exports) |
 | NSG | `FIRST_MATCH`, priority 100–4096 then defaults: 65000 AllowVnetInBound, 65001 AllowAzureLoadBalancerInBound, 65500 DenyAllInBound. Inbound order: **subnet NSG, then NIC NSG; both must allow**. Service tags `Internet`, `VirtualNetwork`, `AzureLoadBalancer`, `*` resolved to ranges. Application security groups resolved to member NIC IPs |
@@ -143,7 +143,7 @@ Only the rules that decide reachability. Each line becomes a unit test.
 
 ### 3.2 AWS
 
-| Gate | Rule PathLens applies |
+| Gate | Rule ReachSight applies |
 |---|---|
 | Public IP / EIP | entry to the ENI, **only if** the subnet's route table sends `0.0.0.0/0` to an internet gateway. A public IP in a private subnet is not reachable |
 | NACL | `FIRST_MATCH` by rule number, final `*` deny. **Stateless**: inbound rule on the request **and** outbound rule on the reply (ports 1024–65535) |
@@ -156,7 +156,7 @@ Only the rules that decide reachability. Each line becomes a unit test.
 
 ### 3.3 Google Cloud
 
-| Gate | Rule PathLens applies |
+| Gate | Rule ReachSight applies |
 |---|---|
 | External IP | entry to the VM's NIC. The reply needs a route to the default internet gateway; if that route was deleted, the path is blocked **(verify)** |
 | VPC firewall | `PRIORITY_DENY_WINS`, priority 0–65535, implied deny-ingress / allow-egress at 65535. Targets by all instances, network tags or service account. The `default` network's `default-allow-ssh/rdp` rules from `0.0.0.0/0` are a common real finding |
@@ -188,7 +188,7 @@ different way.
 | Routes | prefix index | loops over every route, keeps the longest |
 | Code shared with engine | — | **none.** It reads the same IR JSON file and nothing else from the package |
 | Speed | fast | slow on purpose; simple enough to read in one sitting (target: under 400 lines) |
-| Location | `pathlens/engine.py` | `tests/reference_eval.py` (not shipped) |
+| Location | `reachsight/engine.py` | `tests/reference_eval.py` (not shipped) |
 
 **How they are compared.** For each random network the fuzzer builds a test packet list: every CIDR
 start, end and one-off neighbours of every rule, every port edge ±1, each protocol, plus random fill.
@@ -252,7 +252,7 @@ error or `UNKNOWN`, never a crash. Same 0-crash bar as CryptoSunset.
 ## 6. Proposed layout
 
 ```
-pathlens/
+reachsight/
   ir.py            data model (section 2)
   engine.py        the walk, atoms, "one rule to change"
   gates/           azure.py  aws.py  gcp.py   (section 3)
@@ -275,7 +275,7 @@ A package, not one file: three clouds plus GUI and reports will be several thous
 1. **IPv4 and IPv6 both**, analysed at the same time.
 2. **PaaS public access** (Azure OpenAI, AI Search, Vertex endpoints) is a gate in v1.
 3. **Third-party firewalls → `UNKNOWN`**, not modelled.
-4. **Name**: PathLens stays in the code; renaming later is a search-and-replace.
+4. **Name**: ReachSight stays in the code; renaming later is a search-and-replace.
 5. **Optional AI**: a plain-English question mode using a local model (Ollama), off by default, no paid
    key. The tool stays complete without it.
 

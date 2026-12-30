@@ -1,4 +1,4 @@
-"""Read-only Azure export for PathLens.
+"""Read-only Azure export for ReachSight.
 
     az login
     python export/azure_export.py --out azure-export [--subscription <id> ...]
@@ -6,7 +6,7 @@
 Uses only the Azure CLI's read calls (`az account list`, `az rest --method get`,
 `az network list-service-tags`). Needs the Reader role. Changes nothing, sends nothing anywhere
 except to Azure's own management API, and drops any property whose name looks like a secret.
-The folder it writes is all PathLens needs; analysis then runs offline.
+The folder it writes is all ReachSight needs; analysis then runs offline.
 """
 import argparse
 import json

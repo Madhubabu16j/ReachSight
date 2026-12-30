@@ -10,9 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import engine, ir, report  # noqa: E402
-from pathlens.__main__ import main  # noqa: E402
-from pathlens.collect import gcp  # noqa: E402
+from reachsight import engine, ir, report  # noqa: E402
+from reachsight.__main__ import main  # noqa: E402
+from reachsight.collect import gcp  # noqa: E402
 import test_gcp  # noqa: E402
 
 

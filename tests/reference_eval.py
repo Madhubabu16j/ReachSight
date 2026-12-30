@@ -1,6 +1,6 @@
 """Reference evaluator: a deliberately simple, slow, one-packet-at-a-time reading of docs/SEMANTICS.md.
 
-It shares no code with the pathlens package. It reads the same IR JSON (already checked by pathlens.ir.load)
+It shares no code with the reachsight package. It reads the same IR JSON (already checked by reachsight.ir.load)
 and follows a single concrete packet hop by hop with plain loops. The fuzzer compares it with the engine.
 """
 import ipaddress

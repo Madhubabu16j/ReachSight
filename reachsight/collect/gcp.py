@@ -1,4 +1,4 @@
-"""Google Cloud → PathLens model. Reads the JSON written by export/gcp_export.py (gcloud list output).
+"""Google Cloud → ReachSight model. Reads the JSON written by export/gcp_export.py (gcloud list output).
 
 Google rules applied here (sources in docs/DESIGN.md section 8):
 - VPC firewall rules: lowest priority number wins, deny beats allow at equal priority, implied deny ingress;
@@ -49,7 +49,7 @@ class Gcp:
     def __init__(self, data):
         self.data = data
         self.warnings = []
-        self.ir = {"format": "pathlens-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
+        self.ir = {"format": "reachsight-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
                    "public_ips": [], "filters": [], "route_tables": [], "links": [], "routers": [], "assets": []}
 
     def warn(self, msg):

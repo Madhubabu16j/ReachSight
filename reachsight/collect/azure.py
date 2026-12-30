@@ -1,4 +1,4 @@
-"""Azure → PathLens model. Reads ARM resource JSON (from export/azure_export.py, Resource Graph, or a
+"""Azure → ReachSight model. Reads ARM resource JSON (from export/azure_export.py, Resource Graph, or a
 saved list) and writes the cloud-neutral model of docs/SEMANTICS.md.
 
 Every Azure-specific rule lives here, each with its source in docs/DESIGN.md section 8. Anything that
@@ -84,7 +84,7 @@ class Azure:
         for v in (service_tags or {}).get("values", []):
             self.tags[low(v.get("name"))] = (v.get("properties") or {}).get("addressPrefixes") or []
         self.warnings = []
-        self.ir = {"format": "pathlens-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
+        self.ir = {"format": "reachsight-ir/1", "networks": [], "subnets": [], "endpoints": [], "devices": [],
                    "public_ips": [], "filters": [], "route_tables": [], "links": [], "routers": [], "assets": []}
         self.subnet_of = {}      # arm subnet id -> ir subnet id
         self.vnet_of_subnet = {}  # arm subnet id -> arm vnet id

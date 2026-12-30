@@ -1,4 +1,4 @@
-"""Cloud translators: Azure, AWS and Google Cloud exports → the PathLens model."""
+"""Cloud translators: Azure, AWS and Google Cloud exports → the ReachSight model."""
 import functools
 
 

@@ -1,10 +1,10 @@
-"""Read-only AWS export for PathLens.
+"""Read-only AWS export for ReachSight.
 
     aws sso login            (or any profile with ViewOnlyAccess / SecurityAudit)
     python export/aws_export.py --out aws-export --region eu-west-1 [--region ...] [--profile p]
 
 Uses only AWS CLI `describe-*` / `get-*` / `search-*` calls. Changes nothing, sends nothing anywhere except
-to AWS's own API. The folder it writes is all PathLens needs; analysis then runs offline.
+to AWS's own API. The folder it writes is all ReachSight needs; analysis then runs offline.
 """
 import argparse
 import json

@@ -7,8 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import ir  # noqa: E402
-from pathlens.collect import aws  # noqa: E402
+from reachsight import ir  # noqa: E402
+from reachsight.collect import aws  # noqa: E402
 from test_engine import OFFICE, ask  # noqa: E402
 
 ALL_NACL = [{"RuleNumber": 100, "Protocol": "-1", "RuleAction": "allow", "Egress": e, "CidrBlock": "0.0.0.0/0"}

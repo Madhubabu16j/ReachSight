@@ -7,8 +7,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from pathlens import ir  # noqa: E402
-from pathlens.collect import gcp  # noqa: E402
+from reachsight import ir  # noqa: E402
+from reachsight.collect import gcp  # noqa: E402
 from test_engine import ask  # noqa: E402
 
 API = "https://www.googleapis.com/compute/v1/projects/p1"
