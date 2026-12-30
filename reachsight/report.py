@@ -14,17 +14,30 @@ def as_dicts(topo, regions):
     for f in fnd.build(topo, regions):
         d = dict(vars(f))
         d["ai_label"] = ai.KINDS.get(d.get("ai")) if d.get("ai") else None
+        if d.get("fix") is not None:
+            d["fix"] = dict(vars(d["fix"]), text=fnd.fix_text(f.fix))
         out.append(d)
     return out
 
 
+def egress_dicts(topo, regions):
+    from . import egress
+    return [dict(vars(x), ai_label=ai.KINDS.get(x.ai) if x.ai else None, sentence=egress.sentence(x))
+            for x in egress.get(topo, regions)]
+
+
 def to_json(topo, regions, warnings=()):
     fs = as_dicts(topo, regions)
+    sm = fnd.summary(topo, regions)
     return json.dumps({"tool": "ReachSight", "version": __version__, "format": "reachsight-report/1",
-                       "summary": {"public_addresses": len(topo.public),
+                       "summary": {"public_addresses": len(topo.public), "servers": sm.servers,
                                    "reachable_targets": len({f["target"] for f in fs if f["status"] != "blocked"}),
-                                   "ai_reachable": sum(1 for f in fs if f["status"] != "blocked" and f.get("ai"))},
-                       "findings": fs, "managed_ai": getattr(topo, "managed", []), "warnings": list(warnings)},
+                                   "ai_reachable": sum(1 for f in fs if f["status"] != "blocked" and f.get("ai")),
+                                   "look_open_but_blocked": sm.looks_open_blocked,
+                                   "single_rule_tool_warnings": sm.naive_warnings, "managed_ai_open": sm.managed_open,
+                                   "text": fnd.summary_text(sm)},
+                       "findings": fs, "managed_ai": getattr(topo, "managed", []),
+                       "egress": egress_dicts(topo, regions), "warnings": list(warnings)},
                       indent=1, default=str)
 
 
@@ -46,7 +59,7 @@ def to_csv(topo, regions, warnings=()):
     buf = io.StringIO()
     w = _SafeWriter(buf)
     w.writerow(["status", "public_address", "public_name", "target", "target_name", "ports", "protocols", "sources",
-                "ai", "ai_strength", "ai_reasons", "path_or_gates"])
+                "ai", "ai_strength", "ai_reasons", "path_or_gates", "fix"])
     fs = as_dicts(topo, regions)
     reached = {f["entry"] for f in fs if f["status"] != "blocked"}
     for f in fs:
@@ -56,14 +69,18 @@ def to_csv(topo, regions, warnings=()):
                 label = "other traffic " + label
             gates = "blocked: " + "; ".join(f["blocked"]) + (" | unknown: " + "; ".join(f["unknown"]) if f["unknown"] else "")
             w.writerow([label, f["entry"], f["entry_name"], "", "", "", "", "",
-                        "", "", "", gates])
+                        "", "", "", gates, ""])
             continue
         w.writerow([f["status"], f["entry"], f["entry_name"], f["target"], f["target_name"], f["ports"],
                     "/".join(f["protocols"]), f["sources"], f["ai_label"] or "", f["ai_strength"] or "",
-                    "; ".join(f["ai_reasons"]), " > ".join(f["path"])])
+                    "; ".join(f["ai_reasons"]), " > ".join(f["path"]), (f.get("fix") or {}).get("text", "")])
     for m in getattr(topo, "managed", []):
         w.writerow([m.get("public"), m.get("endpoint"), m.get("name"), m.get("id"), m.get("service"), "443", "tcp",
-                    m.get("from"), ai.KINDS["managed"], "strong", "; ".join(m.get("reasons") or []), ""])
+                    m.get("from"), ai.KINDS["managed"], "strong", "; ".join(m.get("reasons") or []), "", ""])
+    for x in egress_dicts(topo, regions):
+        w.writerow(["outbound " + x["word"], x["ip"], x["name"], x["endpoint"], x["name"], "", "", x["text"],
+                    x["ai_label"] or "", x["ai_strength"] or "", "; ".join(x["ai_reasons"]),
+                    " > ".join(x["path"]) or "; ".join(x["blocked"] + x["unknown"]), ""])
     return buf.getvalue()
 
 
@@ -71,7 +88,8 @@ def to_sarif(topo, regions, warnings=()):
     rules = [{"id": "PL001", "name": "InternetReachable", "shortDescription": {"text": "Reachable from the whole internet"}},
              {"id": "PL002", "name": "InternetRestricted", "shortDescription": {"text": "Reachable from some internet addresses"}},
              {"id": "PL003", "name": "AiInternetReachable", "shortDescription": {"text": "AI asset reachable from the internet"}},
-             {"id": "PL004", "name": "ManagedAiPublic", "shortDescription": {"text": "Managed AI service open to the internet"}}]
+             {"id": "PL004", "name": "ManagedAiPublic", "shortDescription": {"text": "Managed AI service open to the internet"}},
+             {"id": "PL005", "name": "AiCanReachAnyWebsite", "shortDescription": {"text": "AI workload can send data to any website"}}]
     results = []
     for f in as_dicts(topo, regions):
         if f["status"] == "blocked":
@@ -80,6 +98,8 @@ def to_sarif(topo, regions, warnings=()):
         msg = f"{f['entry']} -> {f['target_name']}: ports {f['ports']} from {f['sources']}"
         if f.get("ai"):
             msg += f". AI ({f['ai_label']}): " + "; ".join(f["ai_reasons"])
+        if f.get("fix"):
+            msg += ". Fix: " + f["fix"]["text"]
         results.append({"ruleId": rid, "level": LEVEL[f["status"]], "message": {"text": msg},
                         "locations": [{"logicalLocations": [{"name": str(f["target"]), "kind": "resource"}]}],
                         "properties": {"path": f["path"], "public_address": f["entry"]}})
@@ -88,6 +108,10 @@ def to_sarif(topo, regions, warnings=()):
             results.append({"ruleId": "PL004", "level": "error",
                             "message": {"text": f"{m['name']} ({m.get('service')}) accepts connections from anyone on the internet"},
                             "locations": [{"logicalLocations": [{"name": str(m.get("id")), "kind": "resource"}]}]})
+    for x in egress_dicts(topo, regions):
+        if x["ai"] and x["word"] == "anywhere":
+            results.append({"ruleId": "PL005", "level": "warning", "message": {"text": x["sentence"] + f" ({x['text']})"},
+                            "locations": [{"logicalLocations": [{"name": str(x["endpoint"]), "kind": "resource"}]}]})
     return json.dumps({"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
                        "runs": [{"tool": {"driver": {"name": "ReachSight", "version": __version__, "rules": rules}},
                                  "results": results}]}, indent=1)

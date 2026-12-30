@@ -88,7 +88,7 @@ def naive(topo):
             for st in ([topo.filters[x] for x in f.stages] if f.mode == "chain" else [f]):
                 for r in st.rules:
                     if _opens_to_anyone(r):
-                        rules.add((st.id, r.id))
+                        rules.add((st.name, r.id))  # one warning per rule, however many servers it covers
                         servers.add(e.id)
     return rules, servers
 

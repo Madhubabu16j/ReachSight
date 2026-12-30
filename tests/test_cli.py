@@ -42,7 +42,7 @@ class Detect(unittest.TestCase):
         code, out, _ = quiet(["demo"])
         self.assertEqual(code, 0)
         self.assertIn("11 public addresses checked -> 8 servers truly reachable", out)
-        self.assertIn("would raise 12 'open to the internet' warnings", out)
+        self.assertIn("would raise 8 'open to the internet' warnings", out)
         self.assertIn("fix: Change rule AllowOllama in nsg-ollama (it lets anyone in on 11434)", out)
         self.assertIn("support-bot can reach any website", out)
         for word in ("54.3.3.3", "52.5.5.5", "34.2.2.2", "[OPEN] aoai-chat-prod"):

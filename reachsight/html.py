@@ -19,7 +19,7 @@ h1{font-size:26px;margin:0}h2{font-size:19px;margin:34px 0 10px}.mute{color:var(
 .f{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:10px;padding:12px 16px;margin:10px 0}
 .f.restricted{border-left-color:var(--amb)}.f.unknown{border-left-color:var(--blu)}.f.private{border-left-color:var(--acc)}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin-right:6px;border:1px solid currentColor}
-.reachable,.open{color:var(--red)}.restricted .tag.s{color:var(--amb)}.ai{color:var(--acc)}
+.tag.reachable,b.reachable,.tag.open{color:var(--red)}.restricted .tag.s{color:var(--amb)}.ai{color:var(--acc)}
 .path{font:12.5px/1.7 Consolas,"Cascadia Mono",monospace;color:var(--mute);word-break:break-all;margin-top:6px}
 ul{margin:6px 0 0 18px;padding:0}li{margin:3px 0}footer{margin-top:40px;font-size:13px}
 .lead{font-size:16px;margin:6px 0 0}.fix{margin-top:8px;padding:8px 12px;border-radius:8px;background:rgba(46,230,197,.08);border:1px solid var(--line)}
@@ -72,7 +72,7 @@ def render(topo, regions, warnings=(), sources=()):
     if sources:
         out.append("<div class='mute'>Read from: " + ", ".join(e(s) for s in sources) + "</div>")
     sm = fnd.summary(topo, regions, fs)
-    out.append(f"<p class='lead'>{e(fnd.summary_text(sm))}</p>")
+    out.append(f"<p class='lead'>{e(fnd.summary_text(sm)).replace('-&gt;', '→')}</p>")
     out.append("<div class='tiles'>"
                f"<div class='tile'><b>{len(topo.public)}</b>public addresses checked</div>"
                f"<div class='tile'><b class='reachable'>{len({f.target for f in reach})}</b>servers reachable from the internet</div>"

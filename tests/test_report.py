@@ -25,13 +25,17 @@ def topo(data=None):
 class Reports(unittest.TestCase):
     def test_json(self):
         d = json.loads(report.to_json(*topo()))
-        self.assertEqual(d["summary"], {"public_addresses": 4, "reachable_targets": 3, "ai_reachable": 2})
+        sm = {k: v for k, v in d["summary"].items() if k != "text"}
+        self.assertEqual(sm, {"public_addresses": 4, "servers": 4, "reachable_targets": 3, "ai_reachable": 2,
+                              "look_open_but_blocked": 1, "single_rule_tool_warnings": 3, "managed_ai_open": 0})
+        self.assertTrue(all(f.get("fix") for f in d["findings"] if f["status"] != "blocked"))
+        self.assertTrue(d["egress"] and all("word" in x for x in d["egress"]))
         self.assertEqual(d["findings"][0]["ai"], "gpu")
 
     def test_sarif(self):
         d = json.loads(report.to_sarif(*topo()))
         ids = [r["ruleId"] for r in d["runs"][0]["results"]]
-        self.assertEqual(sorted(ids), ["PL001", "PL003", "PL003"])
+        self.assertEqual(sorted(ids), ["PL001", "PL003", "PL003", "PL005"])
         defined = {r["id"] for r in d["runs"][0]["tool"]["driver"]["rules"]}
         self.assertTrue(set(ids) <= defined)
 
@@ -39,7 +43,10 @@ class Reports(unittest.TestCase):
         data = test_gcp.project()
         data["projects"]["p1"]["forwarding_rules"][0]["name"] = '=HYPERLINK("http://x","click")'
         rows = list(csv.reader(io.StringIO(report.to_csv(*topo(data)))))
-        self.assertEqual([r[0] for r in rows[1:]], ["reachable"] * 3 + ["other traffic blocked"] * 3 + ["blocked"])
+        firsts = [r[0] for r in rows[1:]]
+        self.assertEqual([x for x in firsts if not x.startswith("outbound")],
+                         ["reachable"] * 3 + ["other traffic blocked"] * 3 + ["blocked"])
+        self.assertTrue(all(len(r) == len(rows[0]) for r in rows))
         for row in rows:
             for cell in row:
                 self.assertFalse(cell[:1] in "=+-@" and cell, cell)
