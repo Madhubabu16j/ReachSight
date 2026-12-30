@@ -349,10 +349,10 @@ class Ref:
                 eph = d.get("ephemeral", [1024, 65535])
                 p2.update(src=s, src_fixed=True, sport=(int(eph[0]), int(eph[1])))
                 s2["anchor"] = "snat:" + did
-            elif d.get("reply") == "platform":
-                s2["anchor"] = "platform"
             elif d.get("stateful", d["kind"] == "firewall"):
                 s2["anchor"] = "via:" + did
+            if d.get("reply") == "platform":
+                s2["anchor"] = "platform"
             if not rule.get("skip_policy") and d.get("policy"):
                 bad = self.guards([d["policy"]], p2)
                 if bad:

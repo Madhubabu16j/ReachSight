@@ -103,9 +103,9 @@ re-arrival (an edge device sending to a public IP) keeps the branch's anchor and
    dst := target ip (target must be the same family, otherwise blocked `device:<id>:family`); dport :=
    target port if given. If `snat`: src := the first of D.`snat_ips` (default D.ips) of that family (none → blocked
    `device:<id>:family`), sport := device-chosen,
-   anchor := `snat:<D>`. Else if D.reply is `platform` (the cloud returns replies through D whatever
-   the routes say, e.g. AWS Network Load Balancer): anchor := `platform`. Else if D.stateful: anchor :=
-   `via:<D>`. Then, unless `skip_policy`, D.policy
+   anchor := `snat:<D>`. Else if D.stateful: anchor := `via:<D>`. Finally, if D.reply is `platform`
+   (the cloud returns replies through D whatever the routes say, e.g. AWS Network Load Balancer, Google
+   front ends), anchor := `platform`, overriding the two above. Then, unless `skip_policy`, D.policy
    (if any) is applied. Then *send from device*.
 4. Not owner (routed through D): kind must be `firewall`, else unknown `device:<id>:not-a-router`.
    D.policy must exist, else blocked `device:<id>:no-policy`; it is applied. If D.stateful: anchor :=

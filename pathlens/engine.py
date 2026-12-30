@@ -300,10 +300,10 @@ class Engine:
                         self.emit(nb, "blocked", f"device:{d.id}:family", m)
                         continue
                     nb = nb.but(src=s, sport=d.eph, anchor="snat:" + d.id)
-                elif d.platform_reply:
-                    nb = nb.but(anchor="platform")
                 elif d.stateful:
                     nb = nb.but(anchor="via:" + d.id)
+                if d.platform_reply:
+                    nb = nb.but(anchor="platform")
                 pieces = [(m, nb)]
                 if not rule.skip_policy and d.policy:
                     pieces = self.filters([d.policy], pieces)

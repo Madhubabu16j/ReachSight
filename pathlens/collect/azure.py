@@ -4,6 +4,7 @@ saved list) and writes the cloud-neutral model of docs/SEMANTICS.md.
 Every Azure-specific rule lives here, each with its source in docs/DESIGN.md section 8. Anything that
 cannot be modelled exactly becomes a warning, never a guess.
 """
+from . import guarded
 import glob
 import ipaddress
 import json
@@ -717,6 +718,7 @@ class Azure:
                                       "nics": [short(n.get("id")) for n in (p.get("networkProfile") or {}).get("networkInterfaces") or []]})
 
 
+@guarded
 def convert(resources, service_tags=None):
     """ARM resources -> (IR dict, warnings)."""
     az = Azure(resources, service_tags)
@@ -726,6 +728,7 @@ def convert(resources, service_tags=None):
     return ir, az.warnings
 
 
+@guarded
 def convert_folder(path):
     res, tags = read_folder(path)
     return convert(res, tags)

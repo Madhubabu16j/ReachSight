@@ -17,6 +17,8 @@ PORTS = (1, 65535)
 
 def addr(text):
     """'10.0.0.4' or '2001:db8::1' -> axis value."""
+    if not isinstance(text, str):
+        raise ValueError(f"address must be text, not {text!r}")
     ip = ipaddress.ip_address(text.strip())
     return int(ip) if ip.version == 4 else V6 + int(ip)
 
@@ -31,6 +33,8 @@ def family(value):
 
 def cidr(text):
     """'10.0.0.0/8' -> ((lo, hi), prefix_len). Host bits are ignored, as clouds do."""
+    if not isinstance(text, str):
+        raise ValueError(f"CIDR must be text, not {text!r}")
     net = ipaddress.ip_network(text.strip(), strict=False)
     base = 0 if net.version == 4 else V6
     return (base + int(net.network_address), base + int(net.broadcast_address)), net.prefixlen

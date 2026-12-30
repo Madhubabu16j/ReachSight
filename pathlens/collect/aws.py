@@ -9,6 +9,7 @@ AWS rules applied here (sources in docs/DESIGN.md section 8):
 - ALB is a proxy (targets see its node addresses); NLB keeps the client address unless the target group
   says otherwise, and the cloud returns NLB replies itself (reply = platform).
 """
+from . import guarded
 import ipaddress
 import json
 import os
@@ -411,6 +412,7 @@ class Aws:
         return "gateway"
 
 
+@guarded
 def convert(data):
     a = Aws(data)
     ir = a.build()
@@ -426,6 +428,7 @@ def convert(data):
     return ir, a.warnings
 
 
+@guarded
 def convert_folder(path):
     f = path if os.path.isfile(path) else os.path.join(path, "aws.json")
     with open(f, encoding="utf-8-sig") as fh:

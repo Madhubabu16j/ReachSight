@@ -1,4 +1,4 @@
-"""pathlens scan --azure <folder> | --aws <folder> | --model <model.json>   [--save-model out.json]"""
+"""pathlens scan --azure <folder> | --aws <folder> | --gcp <folder> | --model <model.json>   [--save-model out.json]"""
 import argparse
 import json
 import sys
@@ -13,21 +13,18 @@ def main(argv=None):
     src = sc.add_mutually_exclusive_group(required=True)
     src.add_argument("--azure", metavar="FOLDER", help="folder written by export/azure_export.py")
     src.add_argument("--aws", metavar="FOLDER", help="folder written by export/aws_export.py")
+    src.add_argument("--gcp", metavar="FOLDER", help="folder written by export/gcp_export.py")
     src.add_argument("--model", metavar="FILE", help="a PathLens model JSON (pathlens-ir/1)")
     sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
     a = ap.parse_args(argv)
 
+    from .collect import CollectError
     warnings = []
-    if a.azure:
-        from .collect import azure
-        raw, warnings = azure.convert_folder(a.azure)
-    elif a.aws:
-        from .collect import aws
-        raw, warnings = aws.convert_folder(a.aws)
-    else:
-        with open(a.model, encoding="utf-8") as fh:
-            raw = json.load(fh)
-        warnings = raw.get("warnings", [])
+    try:
+        raw, warnings = load_input(a)
+    except (CollectError, OSError, ValueError) as e:
+        print(f"pathlens: {e}", file=sys.stderr)
+        return 2
     if a.save_model:
         with open(a.save_model, "w", encoding="utf-8") as fh:
             json.dump(raw, fh, indent=1)
@@ -38,6 +35,21 @@ def main(argv=None):
         return 2
     print(findings.text(topo, engine.analyse(topo), warnings))
     return 0
+
+
+def load_input(a):
+    if a.azure:
+        from .collect import azure
+        return azure.convert_folder(a.azure)
+    if a.aws:
+        from .collect import aws
+        return aws.convert_folder(a.aws)
+    if a.gcp:
+        from .collect import gcp
+        return gcp.convert_folder(a.gcp)
+    with open(a.model, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    return raw, raw.get("warnings", [])
 
 
 if __name__ == "__main__":
