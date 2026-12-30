@@ -235,6 +235,7 @@ class Azure:
         self.public_ips()
         self.route_tables()
         self.vms()
+        self.managed_ai()
         return self.ir
 
     def networks(self):
@@ -717,6 +718,51 @@ class Azure:
                                       "size": (p.get("hardwareProfile") or {}).get("vmSize"), "tags": vm.get("tags") or {},
                                       "image": {k: img.get(k) for k in ("publisher", "offer", "sku") if img.get(k)},
                                       "nics": [short(n.get("id")) for n in (p.get("networkProfile") or {}).get("networkInterfaces") or []]})
+
+    def managed_ai(self):
+        """Managed AI services: open to the internet, restricted to some addresses, or private only.
+
+        publicNetworkAccess Disabled -> private only. Otherwise the network rules decide: defaultAction Deny with
+        IP rules -> restricted to those, with none -> closed except trusted Azure services. A missing networkAcls
+        means open to everyone (Azure's default for these services).
+        """
+        from .. import ai
+        out = self.ir.setdefault("managed", [])
+        for r in [r for rs in self.by_type.values() for r in rs]:
+            hit = ai.managed_service(r)
+            if not hit:
+                continue
+            label, reasons = hit
+            p = r.get("properties") or {}
+            pna = low(p.get("publicNetworkAccess") or "enabled")
+            acl = p.get("networkAcls") or p.get("networkRuleSet") or {}
+            ips = [x.get("value") for x in acl.get("ipRules") or [] if isinstance(x, dict) and x.get("value")]
+            pes = len(p.get("privateEndpointConnections") or [])
+            if low(r.get("type")) == "microsoft.search/searchservices":
+                ips = [x.get("value") for x in (p.get("networkRuleSet") or {}).get("ipRules") or []
+                       if isinstance(x, dict) and x.get("value")]
+                acl = {"defaultAction": "Deny" if ips else "Allow"}
+            if low(r.get("type")) == "microsoft.machinelearningservices/workspaces":
+                ips = [x for x in p.get("ipAllowlist") or [] if isinstance(x, str)]
+                acl = {"defaultAction": "Deny" if ips else "Allow"}
+            if pna == "disabled":
+                state, src = "private", "private endpoints only"
+            elif low(acl.get("defaultAction") or "allow") == "allow":
+                state, src = "open", "anyone on the internet"
+            elif ips:
+                state, src = "restricted", ", ".join(ips[:4]) + (f" (+{len(ips) - 4} more)" if len(ips) > 4 else "")
+            else:
+                state, src = "private", "no public addresses allowed" + (" (trusted Azure services may still reach it)"
+                                                                         if low(acl.get("bypass")) == "azureservices" else "")
+            vnet_rules = len(acl.get("virtualNetworkRules") or [])
+            if vnet_rules:
+                reasons.append(f"{vnet_rules} virtual network rule(s) also allowed")
+            if pes:
+                reasons.append(f"{pes} private endpoint(s)")
+            if low(p.get("disableLocalAuth")) != "true" and r.get("kind"):
+                reasons.append("API keys enabled (disableLocalAuth is off)")
+            out.append({"id": short(r.get("id")), "name": r.get("name") or short(r.get("id")), "service": label,
+                        "public": state, "from": src, "endpoint": p.get("endpoint") or "", "reasons": reasons})
 
 
 @guarded

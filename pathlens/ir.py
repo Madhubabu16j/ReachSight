@@ -77,7 +77,9 @@ def _load(data):
         _need(isinstance(get(k), list), f"{k} must be a list")
 
     t = NS(networks={}, subnets={}, endpoints={}, devices={}, public={}, filters={}, tables={},
-           links={}, link_order=[], routers={}, owners={}, raw=data)
+           links={}, link_order=[], routers={}, owners={}, raw=data,
+           assets={a["id"]: a for a in get("assets") or [] if isinstance(a, dict) and isinstance(a.get("id"), str)},
+           managed=[m for m in get("managed") or [] if isinstance(m, dict) and isinstance(m.get("name"), str)])
 
     for i, n in _ids(get("networks"), "network").items():
         raw = n.get("cidrs", [])

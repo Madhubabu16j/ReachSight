@@ -1,6 +1,7 @@
 """Engine regions → findings a person can read: one per (public IP, target), worst first."""
 from types import SimpleNamespace as NS
 
+from . import ai
 from . import boxes as bx
 from .boxes import EMPTY
 from .engine import INTERNET
@@ -44,11 +45,16 @@ def build(topo, regions):
         status = "reachable" if srcs == bx.merge(INTERNET[fam]) else "restricted"
         e = topo.endpoints[end]
         protos = [bx.PROTO_NAMES[i] for lo, hi in traffic.axis(0) for i in range(lo, hi + 1)]
+        dports = traffic.axis(3)
+        open_known = [q for q in ai.PORTS if any(lo <= q <= hi for lo, hi in dports)]
+        kind, why, strength = ai.classify(e.name, topo.assets.get(e.asset), open_known)
         out.append(NS(entry=bx.addr_text(entry), entry_name=p.name, target=end, target_name=e.name, asset=e.asset,
-                      status=status, ports=port_text(traffic.axis(3)), protocols=protos,
-                      sources=src_text(srcs, fam), path=list(rs[0].path), paths=len({r.path for r in rs})))
+                      status=status, ports=port_text(dports), protocols=protos,
+                      sources=src_text(srcs, fam), path=list(rs[0].path), paths=len({r.path for r in rs}),
+                      ai=kind, ai_reasons=why, ai_strength=strength))
     rank = {"reachable": 0, "restricted": 1, "blocked": 2}
-    out.sort(key=lambda f: (rank[f.status], f.entry))
+    airank = {"strong": 0, "weak": 1, None: 2}
+    out.sort(key=lambda f: (rank[f.status], airank[getattr(f, "ai_strength", None)], f.entry))
     return out
 
 
@@ -59,9 +65,20 @@ def text(topo, regions, warnings=()):
              f"from the internet, {len({f.entry for f in fs} - {f.entry for f in reach})} public addresses lead nowhere.", ""]
     for f in reach:
         who = f"{f.target_name}" + (f" ({f.asset})" if f.asset else "")
-        lines.append(f"[{f.status.upper()}] {f.entry} ({f.entry_name}) -> {who}")
+        tag = f" [AI: {ai.KINDS[f.ai]}]" if f.ai else ""
+        lines.append(f"[{f.status.upper()}]{tag} {f.entry} ({f.entry_name}) -> {who}")
         lines.append(f"    ports: {f.ports} ({'/'.join(f.protocols)})   from: {f.sources}")
+        if f.ai:
+            lines.append(f"    why AI ({f.ai_strength} signal): " + "; ".join(f.ai_reasons))
         lines.append("    path: " + "  >  ".join(f.path))
+    managed = getattr(topo, "managed", [])
+    if managed:
+        order = {"open": 0, "restricted": 1, "private": 2}
+        lines += ["", f"Managed AI services ({sum(m.get('public') == 'open' for m in managed)} open to the internet):"]
+        for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 3), m["name"])):
+            lines.append(f"[{str(m.get('public')).upper()}] {m['name']} ({m.get('service')}) - reachable from: {m.get('from')}")
+            if m.get("reasons"):
+                lines.append("    " + "; ".join(m["reasons"]))
     if warnings:
         lines += ["", "Warnings (what could not be modelled exactly):"] + [f"  - {w}" for w in warnings]
     return "\n".join(lines)
