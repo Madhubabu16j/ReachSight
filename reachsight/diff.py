@@ -92,7 +92,8 @@ def worse(d):
 def text(d):
     c = d["counts"]
     lines = [f"{c['new_reachable']} newly reachable, {c['closed']} closed, {c['changed']} changed, "
-             f"{c['egress_worse']} outbound paths wider, {c['managed_worse']} managed AI services more open.", ""]
+             f"{c['egress_worse']} outbound {'path' if c['egress_worse'] == 1 else 'paths'} wider, "
+             f"{c['managed_worse']} managed AI {'service' if c['managed_worse'] == 1 else 'services'} more open.", ""]
     for title, rows, fmt in (
             ("Newly reachable from the internet", d["new_reachable"],
              lambda x: [f"[NEW] {x['path']}  ports {x['ports']} from {x['from']}" + (f"  [AI: {x['ai']}]" if x["ai"] else "")]
