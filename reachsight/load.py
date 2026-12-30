@@ -14,7 +14,7 @@ LISTS = ("networks", "subnets", "endpoints", "devices", "public_ips", "filters",
 
 
 def detect(path):
-    """-> 'aws' | 'azure' | 'gcp' | 'model'."""
+    """-> 'aws' | 'azure' | 'gcp' | 'terraform' | 'model'."""
     if os.path.isdir(path):
         names = set(os.listdir(path))
         if "aws.json" in names:
@@ -34,6 +34,9 @@ def detect(path):
     if isinstance(data, dict):
         if str(data.get("format", "")).startswith("reachsight-ir/"):
             return "model"
+        from .collect import terraform
+        if terraform.is_terraform(data):
+            return "terraform"
         if "regions" in data:
             return "aws"
         if "projects" in data:
@@ -52,6 +55,9 @@ def load_one(path, kind=None):
     elif kind == "azure":
         from .collect import azure
         raw, w = azure.convert_folder(path)
+    elif kind == "terraform":
+        from .collect import terraform
+        raw, w = terraform.convert_file(path)
     else:
         with open(path, encoding="utf-8-sig") as fh:
             raw = json.load(fh)
@@ -70,7 +76,7 @@ def load(paths):
         kinds.append((p, kind))
         for k in LISTS:
             merged[k] += list(raw.get(k) or [])
-        tag = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud", "model": "model"}[kind]
+        tag = {"aws": "AWS", "azure": "Azure", "gcp": "Google Cloud", "terraform": "Terraform", "model": "model"}[kind]
         warnings += [f"{tag}: {x}" for x in w] if len(paths) > 1 else list(w)
     merged["warnings"] = warnings
     return merged, warnings, kinds

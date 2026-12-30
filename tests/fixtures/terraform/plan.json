@@ -1,0 +1,73 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.9.5",
+ "planned_values": {"root_module": {
+  "resources": [
+   {"address": "aws_vpc.main", "mode": "managed", "type": "aws_vpc", "name": "main",
+    "values": {"cidr_block": "10.9.0.0/16", "tags": {"Name": "main"}}},
+   {"address": "aws_subnet.pub", "mode": "managed", "type": "aws_subnet", "name": "pub",
+    "values": {"cidr_block": "10.9.1.0/24", "map_public_ip_on_launch": true}},
+   {"address": "aws_subnet.priv", "mode": "managed", "type": "aws_subnet", "name": "priv",
+    "values": {"cidr_block": "10.9.2.0/24", "map_public_ip_on_launch": false}},
+   {"address": "aws_internet_gateway.gw", "mode": "managed", "type": "aws_internet_gateway", "name": "gw", "values": {}},
+   {"address": "aws_nat_gateway.nat", "mode": "managed", "type": "aws_nat_gateway", "name": "nat", "values": {}},
+   {"address": "aws_route_table.pub", "mode": "managed", "type": "aws_route_table", "name": "pub",
+    "values": {"route": [{"cidr_block": "0.0.0.0/0", "gateway_id": null}]}},
+   {"address": "aws_route_table.priv", "mode": "managed", "type": "aws_route_table", "name": "priv", "values": {}},
+   {"address": "aws_route.priv_default", "mode": "managed", "type": "aws_route", "name": "priv_default",
+    "values": {"destination_cidr_block": "0.0.0.0/0"}},
+   {"address": "aws_route_table_association.pub", "mode": "managed", "type": "aws_route_table_association", "name": "pub", "values": {}},
+   {"address": "aws_route_table_association.priv", "mode": "managed", "type": "aws_route_table_association", "name": "priv", "values": {}},
+   {"address": "aws_security_group.web", "mode": "managed", "type": "aws_security_group", "name": "web",
+    "values": {"name": "web",
+     "ingress": [{"from_port": 443, "to_port": 443, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": [], "security_groups": [], "self": false}],
+     "egress": [{"from_port": 0, "to_port": 0, "protocol": "-1", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": [], "security_groups": [], "self": false}]}},
+   {"address": "aws_security_group_rule.ssh_office", "mode": "managed", "type": "aws_security_group_rule", "name": "ssh_office",
+    "values": {"type": "ingress", "from_port": 22, "to_port": 22, "protocol": "tcp", "cidr_blocks": ["203.0.113.0/24"]}},
+   {"address": "aws_instance.web", "mode": "managed", "type": "aws_instance", "name": "web",
+    "values": {"instance_type": "t3.small", "ami": "ami-123", "tags": {"Name": "web-01"}}},
+   {"address": "aws_instance.bot", "mode": "managed", "type": "aws_instance", "name": "bot",
+    "values": {"instance_type": "t3.medium", "ami": "ami-456", "tags": {"Name": "support-bot", "role": "llm-agent"}}}
+  ],
+  "child_modules": [{"address": "module.ai", "resources": [
+   {"address": "module.ai.aws_security_group.ollama", "mode": "managed", "type": "aws_security_group", "name": "ollama",
+    "values": {"name": "ollama",
+     "ingress": [{"from_port": 11434, "to_port": 11434, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"], "ipv6_cidr_blocks": [], "security_groups": [], "self": false}],
+     "egress": []}},
+   {"address": "module.ai.aws_instance.gpu[0]", "mode": "managed", "type": "aws_instance", "name": "gpu", "index": 0,
+    "values": {"instance_type": "g5.xlarge", "ami": "ami-789", "associate_public_ip_address": true, "tags": {"Name": "llm-gpu"}}}
+  ]}]
+ }},
+ "configuration": {"root_module": {
+  "resources": [
+   {"address": "aws_subnet.pub", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}},
+   {"address": "aws_subnet.priv", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}},
+   {"address": "aws_internet_gateway.gw", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}},
+   {"address": "aws_nat_gateway.nat", "expressions": {"subnet_id": {"references": ["aws_subnet.pub.id", "aws_subnet.pub"]}}},
+   {"address": "aws_route_table.pub", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]},
+     "route": [{"cidr_block": {"constant_value": "0.0.0.0/0"}, "gateway_id": {"references": ["aws_internet_gateway.gw.id", "aws_internet_gateway.gw"]}}]}},
+   {"address": "aws_route_table.priv", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}},
+   {"address": "aws_route.priv_default", "expressions": {"route_table_id": {"references": ["aws_route_table.priv.id", "aws_route_table.priv"]},
+     "nat_gateway_id": {"references": ["aws_nat_gateway.nat.id", "aws_nat_gateway.nat"]}}},
+   {"address": "aws_route_table_association.pub", "expressions": {"subnet_id": {"references": ["aws_subnet.pub.id", "aws_subnet.pub"]},
+     "route_table_id": {"references": ["aws_route_table.pub.id", "aws_route_table.pub"]}}},
+   {"address": "aws_route_table_association.priv", "expressions": {"subnet_id": {"references": ["aws_subnet.priv.id", "aws_subnet.priv"]},
+     "route_table_id": {"references": ["aws_route_table.priv.id", "aws_route_table.priv"]}}},
+   {"address": "aws_security_group.web", "expressions": {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}},
+   {"address": "aws_security_group_rule.ssh_office", "expressions": {"security_group_id": {"references": ["aws_security_group.web.id", "aws_security_group.web"]}}},
+   {"address": "aws_instance.web", "expressions": {"subnet_id": {"references": ["aws_subnet.pub.id", "aws_subnet.pub"]},
+     "vpc_security_group_ids": {"references": ["aws_security_group.web.id", "aws_security_group.web"]}}},
+   {"address": "aws_instance.bot", "expressions": {"subnet_id": {"references": ["aws_subnet.priv.id", "aws_subnet.priv"]},
+     "vpc_security_group_ids": {"references": ["aws_security_group.web.id", "aws_security_group.web"]}}}
+  ],
+  "module_calls": {"ai": {
+   "expressions": {"subnet_id": {"references": ["aws_subnet.pub.id", "aws_subnet.pub"]},
+                   "vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}},
+   "module": {"resources": [
+    {"address": "aws_security_group.ollama", "expressions": {"vpc_id": {"references": ["var.vpc_id"]}}},
+    {"address": "aws_instance.gpu", "expressions": {"subnet_id": {"references": ["var.subnet_id"]},
+      "vpc_security_group_ids": {"references": ["aws_security_group.ollama.id", "aws_security_group.ollama"]}}}
+   ]}
+  }}
+ }}
+}

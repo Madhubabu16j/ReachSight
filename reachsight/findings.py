@@ -3,8 +3,8 @@ from types import SimpleNamespace as NS
 
 from . import ai
 from . import boxes as bx
-from .boxes import EMPTY
-from .engine import INTERNET
+from .boxes import EMPTY, Boxes
+from .engine import ALL_PORTS, INTERNET
 
 
 def port_text(intervals):
@@ -19,6 +19,32 @@ def src_text(intervals, fam):
         return "anyone on the internet"
     cidrs = bx.to_cidrs(intervals)
     return ", ".join(cidrs[:4]) + (f" (+{len(cidrs) - 4} more)" if len(cidrs) > 4 else "")
+
+
+def open_to_anyone(traffic, fam):
+    """Destination ports on which EVERY internet address can connect (checked per protocol)."""
+    out = []
+    for lo, hi in traffic.axis(0):
+        for p in range(lo, hi + 1):
+            tp = traffic & Boxes.product([(p, p)], list(bx.ALL_ADDR), ALL_PORTS, ALL_PORTS)
+            dp = tp.axis(3)
+            missing = Boxes.product([(p, p)], INTERNET[fam], tp.axis(2), dp) - tp
+            out += bx.subtract(dp, missing.axis(3))
+    return bx.merge(out) if out else []
+
+
+def sources(traffic, fam):
+    """-> (status, plain text). Ports open to anyone are named apart from ports open to some addresses only."""
+    dports = traffic.axis(3)
+    anyone = open_to_anyone(traffic, fam)
+    rest = bx.subtract(dports, anyone) if anyone else dports
+    parts = []
+    if anyone:
+        parts.append("anyone on the internet" + (f" ({port_text(anyone)})" if rest else ""))
+    if rest:
+        some = traffic & Boxes.product([(0, 1)], list(bx.ALL_ADDR), ALL_PORTS, rest)
+        parts.append(src_text(some.axis(1), fam) + (f" ({port_text(rest)})" if anyone else ""))
+    return ("reachable" if anyone else "restricted"), "; ".join(parts)
 
 
 def describe(step):
@@ -66,16 +92,17 @@ def build(topo, regions):
         traffic = EMPTY
         for r in rs:
             traffic = traffic | r.traffic
-        srcs = traffic.axis(1)
-        status = "reachable" if srcs == bx.merge(INTERNET[fam]) else "restricted"
+        status, who = sources(traffic, fam)
         e = topo.endpoints[end]
         protos = [bx.PROTO_NAMES[i] for lo, hi in traffic.axis(0) for i in range(lo, hi + 1)]
         dports = traffic.axis(3)
         open_known = [q for q in ai.PORTS if any(lo <= q <= hi for lo, hi in dports)]
         kind, why, strength = ai.classify(e.name, topo.assets.get(e.asset), open_known)
+        asset_name = (topo.assets.get(e.asset) or {}).get("name") if e.asset else None
         out.append(NS(entry=bx.addr_text(entry), entry_name=p.name, target=end, target_name=e.name, asset=e.asset,
+                      asset_name=asset_name if asset_name and asset_name != e.name else None,
                       status=status, ports=port_text(dports), protocols=protos,
-                      sources=src_text(srcs, fam), path=list(rs[0].path), paths=len({r.path for r in rs}),
+                      sources=who, path=list(rs[0].path), paths=len({r.path for r in rs}),
                       ai=kind, ai_reasons=why, ai_strength=strength))
     rank = {"reachable": 0, "restricted": 1, "blocked": 2}
     airank = {"strong": 0, "weak": 1, None: 2}
@@ -89,7 +116,7 @@ def text(topo, regions, warnings=()):
     lines = [f"{len(topo.public)} public addresses checked, {len({f.target for f in reach})} targets reachable "
              f"from the internet, {len({f.entry for f in fs} - {f.entry for f in reach})} public addresses lead nowhere.", ""]
     for f in reach:
-        who = f"{f.target_name}" + (f" ({f.asset})" if f.asset else "")
+        who = f"{f.target_name}" + (f" ({f.asset_name or f.asset})" if f.asset else "")
         tag = f" [AI: {ai.KINDS[f.ai]}]" if f.ai else ""
         lines.append(f"[{f.status.upper()}]{tag} {f.entry} ({f.entry_name}) -> {who}")
         lines.append(f"    ports: {f.ports} ({'/'.join(f.protocols)})   from: {f.sources}")
