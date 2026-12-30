@@ -105,7 +105,9 @@ def summary(topo, regions, fs=None):
 
 def summary_text(sm):
     return (f"{sm.servers} servers and {sm.public} public addresses checked -> {sm.reachable} servers truly reachable "
-            f"from the internet -> {sm.looks_open_blocked} more look open (a rule allows anyone) but are blocked on the way. "
+            f"from the internet -> {sm.looks_open_blocked} more "
+            f"{'looks' if sm.looks_open_blocked == 1 else 'look'} open (a rule allows anyone) but "
+            f"{'is' if sm.looks_open_blocked == 1 else 'are'} blocked on the way. "
             f"A tool that reads one rule at a time would raise {sm.naive_warnings} 'open to the internet' warnings.")
 
 
