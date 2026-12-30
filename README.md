@@ -190,6 +190,13 @@ and a reference checker that follows one packet at a time ([how](docs/TESTING.md
   been tested on a real account yet.
 - Google Cloud network endpoint groups (NEGs) behind load balancers are not followed yet.
 
+## Video and landing page
+
+- A two-minute explainer, `ReachSight-explainer.mp4` (and a smaller `-phone` copy), is attached to the release.
+  It is built from `video/` (script, scenes, voice) with `python video/voices.py` and `python video/build.py`.
+- `site/` is a ready-to-publish landing page (plain HTML, no scripts). Put `ReachSight-explainer.mp4` beside
+  it as `reachsight-video.mp4`, then publish the folder with GitHub Pages or any static host.
+
 ## For developers
 
 ```
