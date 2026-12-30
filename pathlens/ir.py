@@ -180,8 +180,11 @@ def _load(data):
         t.devices[i] = NS(id=i, kind=kind, subnet=sub, network=t.subnets[sub].network if sub else None, ips=ips,
                           snat_ips=[_parse(bx.addr, x, f"device {i}") for x in d.get("snat_ips", [])] or ips,
                           eph=(int(eph[0]), int(eph[1])), stateful=bool(d.get("stateful", kind == "firewall")),
+                          direct=bool(d.get("direct")),
                           fin=flist(d.get("in"), f"device {i}"), fout=flist(d.get("out"), f"device {i}"),
                           policy=pol, rules=rules, name=d.get("name", i))
+        _need(not (d.get("direct") and not sub), f"device {i}: a direct device needs a subnet")
+        _need(eph[0] <= eph[1] and 1 <= eph[0] and eph[1] <= 65535, f"device {i}: bad ephemeral range")
         if sub:
             for ip in ips:
                 own(t.devices[i].network, ip, ("device", i))

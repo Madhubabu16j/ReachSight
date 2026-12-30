@@ -194,3 +194,18 @@ class Boxes:
 
 
 EMPTY = Boxes()
+
+
+def to_cidrs(intervals):
+    """Merged axis intervals -> CIDR strings (IPv4 and IPv6)."""
+    out = []
+    for lo, hi in merge(intervals):
+        for a, b in ((lo, min(hi, V4_MAX)), (max(lo, V6), hi)):
+            if a > b:
+                continue
+            if a <= V4_MAX:
+                nets = ipaddress.summarize_address_range(ipaddress.IPv4Address(a), ipaddress.IPv4Address(b))
+            else:
+                nets = ipaddress.summarize_address_range(ipaddress.IPv6Address(a - V6), ipaddress.IPv6Address(b - V6))
+            out += [str(n) for n in nets]
+    return out

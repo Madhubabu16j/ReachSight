@@ -152,7 +152,7 @@ def generate(seed):
             ips = [x for x in (new_ip(sid, 4), new_ip(sid, 6) if rnd.random() < 0.4 else None) if x]
         d = {"id": did, "kind": kind, "subnet": sid, "ips": ips, "stateful": rnd.random() < 0.6,
              "in": some_filters(), "out": some_filters(), "policy": ch(fids) if fids and rnd.random() < 0.7 else None,
-             "ephemeral": ch(EPH_POOL), "rules": []}
+             "ephemeral": ch(EPH_POOL), "rules": [], "direct": bool(sid) and kind == "lb" and rnd.random() < 0.6}
         t["devices"].append(d)
     # device rules are added after public IPs exist, so targets can point at them
     pubs = []

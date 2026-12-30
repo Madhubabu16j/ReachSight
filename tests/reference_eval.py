@@ -297,7 +297,7 @@ class Ref:
             out.append((st["key"], None, "unknown", f"device:{did}:opaque"))
             return
         bad = None
-        if d.get("subnet"):
+        if d.get("subnet") and not d.get("direct"):
             bad = self.guards(self.subnets[d["subnet"]].get("in"), pkt, sender, d["subnet"], True)
         bad = bad or self.guards(d.get("in"), pkt)
         if bad:
@@ -367,6 +367,16 @@ class Ref:
                 self.at_public(pkt["dst"], pkt, st, out)
             else:
                 out.append((st["key"], None, "unknown", "exit:internet"))
+            return
+        if d.get("direct"):
+            net = self.subnets[d["subnet"]]["network"]
+            own = self.owner_in(net, pkt["dst"])
+            if own is None:
+                out.append((st["key"], None, "blocked", f"owner:{net}"))
+            elif own[0] == "endpoint":
+                self.at_endpoint(own[1], pkt, st, None, out)
+            else:
+                self.at_device(own[1], pkt, st, None, True, out)
             return
         self.route(d["subnet"], pkt, st, out)
 

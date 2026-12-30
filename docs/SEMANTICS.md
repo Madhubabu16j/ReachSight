@@ -15,7 +15,7 @@ IPv4 and all IPv6). Port lists are lists of `[lo, hi]` pairs, or `"*"` = `[[1, 6
 | network | `id`, `cidrs` |
 | subnet | `id`, `network`, `cidrs`, `route_table` (id or null), `in`, `out` (lists of filter ids) |
 | endpoint | `id`, `subnet`, `ips`, `in`, `out`, `asset` (optional) |
-| device | `id`, `kind` (`firewall`, `proxy`, `lb`, `opaque`), `subnet` (id or null = edge device outside every network), `ips`, `snat_ips` (optional, defaults to `ips`), `ephemeral` (`[lo, hi]`, default `[1024, 65535]`), `stateful` (bool), `in`, `out`, `policy` (filter id or null), `rules` |
+| device | `id`, `kind` (`firewall`, `proxy`, `lb`, `opaque`), `subnet` (id or null = edge device outside every network), `ips`, `snat_ips` (optional, defaults to `ips`), `ephemeral` (`[lo, hi]`, default `[1024, 65535]`), `stateful` (bool), `direct` (bool, needs a subnet), `in`, `out`, `policy` (filter id or null), `rules` |
 | device rule | `id`, `match` (`proto`, `src`, `sport`, `dst`, `dport`), `to` (list of `{ip, port}`; `port` null = keep), `snat` (bool), `skip_policy` (bool) |
 | public_ip | `ip`, `attached` (`endpoint:<id>` or `device:<id>`), `private_ip` (for endpoints) |
 | filter | `id`, `mode` (`first_match`, `deny_first`, `union`, `chain`), `stateful` (bool), `reply` (filter id, required when stateless), `intra_subnet` (bool), `default` (`allow`, `deny`, `next`), `rules`, `stages` (chain only) |
@@ -94,7 +94,8 @@ re-arrival (an edge device sending to a public IP) keeps the branch's anchor and
 
 **Arrival at device** D (sending subnet S0, as owner if dst is one of D.ips or a public IP attached to D):
 1. `opaque` → unknown `device:<id>:opaque`.
-2. If D.subnet: D.subnet's `in` filters, then D's `in` filters.
+2. If D.subnet and not D.direct: D.subnet's `in` filters. Then D's `in` filters. (A direct device is a
+   platform function; its subnet only says which network it serves.)
 3. As owner: D's rules in list order; the first rule whose `match` matches takes the packet (a rule
    whose `match` is *partial* on a device-chosen sport, as in §3, gives unknown `device:<id>:device-port`
    for every packet it matches on the other conditions). No rule →
@@ -111,6 +112,9 @@ re-arrival (an edge device sending to a public IP) keeps the branch's anchor and
 **Send from device** D: D's `out` filters, then:
 - D.subnet null (edge device): dst must be a public IP of this topology → *arrival at public IP*
   (src unchanged); else unknown `exit:internet`.
+- D.direct (a platform load balancer that hands packets straight to its backends): owner of dst in
+  D's network (dst outside its cidrs or no owner → blocked `owner:<N>`), then *arrival at the owner*
+  with no sending subnet. No route table and no subnet `out` filters are used.
 - else *route* from D.subnet.
 
 **Route** from subnet S (network N, route table T; no table = only implicit routes): candidate routes are

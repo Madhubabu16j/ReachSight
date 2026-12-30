@@ -1,0 +1,398 @@
+{
+ "value": [
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/virtualNetworks/vnet-hub",
+   "name": "vnet-hub",
+   "type": "Microsoft.Network/virtualNetworks",
+   "location": "westeurope",
+   "properties": {
+    "addressSpace": {
+     "addressPrefixes": [
+      "10.0.0.0/16"
+     ]
+    },
+    "subnets": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/AzureFirewallSubnet",
+      "name": "AzureFirewallSubnet",
+      "properties": {
+       "addressPrefix": "10.0.1.0/26"
+      }
+     }
+    ],
+    "virtualNetworkPeerings": [
+     {
+      "name": "to-vnet-spoke",
+      "properties": {
+       "remoteVirtualNetwork": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke"
+       },
+       "peeringState": "Connected",
+       "allowVirtualNetworkAccess": true,
+       "allowForwardedTraffic": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke",
+   "name": "vnet-spoke",
+   "type": "Microsoft.Network/virtualNetworks",
+   "location": "westeurope",
+   "properties": {
+    "addressSpace": {
+     "addressPrefixes": [
+      "10.20.0.0/16"
+     ]
+    },
+    "subnets": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke/subnets/data",
+      "name": "data",
+      "properties": {
+       "addressPrefix": "10.20.2.0/24",
+       "networkSecurityGroup": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-sql"
+       },
+       "routeTable": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/routeTables/rt-spoke"
+       }
+      }
+     },
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke/subnets/web",
+      "name": "web",
+      "properties": {
+       "addressPrefix": "10.20.3.0/24"
+      }
+     }
+    ],
+    "virtualNetworkPeerings": [
+     {
+      "name": "to-vnet-hub",
+      "properties": {
+       "remoteVirtualNetwork": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/virtualNetworks/vnet-hub"
+       },
+       "peeringState": "Connected",
+       "allowVirtualNetworkAccess": true,
+       "allowForwardedTraffic": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/virtualNetworks/vnet-ai",
+   "name": "vnet-ai",
+   "type": "Microsoft.Network/virtualNetworks",
+   "location": "westeurope",
+   "properties": {
+    "addressSpace": {
+     "addressPrefixes": [
+      "10.30.0.0/16"
+     ]
+    },
+    "subnets": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/virtualNetworks/vnet-ai/subnets/gpu",
+      "name": "gpu",
+      "properties": {
+       "addressPrefix": "10.30.1.0/24",
+       "networkSecurityGroup": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/networkSecurityGroups/nsg-ollama"
+       }
+      }
+     }
+    ],
+    "virtualNetworkPeerings": []
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkSecurityGroups/nsg-sql",
+   "name": "nsg-sql",
+   "type": "Microsoft.Network/networkSecurityGroups",
+   "properties": {
+    "securityRules": [
+     {
+      "name": "AllowAppTier",
+      "properties": {
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "sourceAddressPrefix": "10.20.1.0/24",
+       "sourcePortRange": "*",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "1433"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/networkSecurityGroups/nsg-ollama",
+   "name": "nsg-ollama",
+   "type": "Microsoft.Network/networkSecurityGroups",
+   "properties": {
+    "securityRules": [
+     {
+      "name": "AllowOllama",
+      "properties": {
+       "priority": 100,
+       "direction": "Inbound",
+       "access": "Allow",
+       "protocol": "Tcp",
+       "sourceAddressPrefix": "Internet",
+       "sourcePortRange": "*",
+       "destinationAddressPrefix": "*",
+       "destinationPortRange": "11434"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/routeTables/rt-spoke",
+   "name": "rt-spoke",
+   "type": "Microsoft.Network/routeTables",
+   "properties": {
+    "routes": [
+     {
+      "name": "default-via-fw",
+      "properties": {
+       "addressPrefix": "0.0.0.0/0",
+       "nextHopType": "VirtualAppliance",
+       "nextHopIpAddress": "10.0.1.4"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/azureFirewalls/fw-hub",
+   "name": "fw-hub",
+   "type": "Microsoft.Network/azureFirewalls",
+   "properties": {
+    "firewallPolicy": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/firewallPolicies/fwpol"
+    },
+    "ipConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/azureFirewalls/fw-hub/azureFirewallIpConfigurations/c1",
+      "name": "c1",
+      "properties": {
+       "privateIPAddress": "10.0.1.4",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/virtualNetworks/vnet-hub/subnets/AzureFirewallSubnet"
+       },
+       "publicIPAddress": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/publicIPAddresses/pip-fw"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/firewallPolicies/fwpol",
+   "name": "fwpol",
+   "type": "Microsoft.Network/firewallPolicies",
+   "properties": {}
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/firewallPolicies/fwpol/ruleCollectionGroups/DefaultDnatRuleCollectionGroup",
+   "name": "DefaultDnatRuleCollectionGroup",
+   "type": "Microsoft.Network/firewallPolicies/ruleCollectionGroups",
+   "properties": {
+    "priority": 100,
+    "ruleCollections": [
+     {
+      "name": "dnat-sql",
+      "priority": 100,
+      "ruleCollectionType": "FirewallPolicyNatRuleCollection",
+      "action": {
+       "type": "DNAT"
+      },
+      "rules": [
+       {
+        "name": "sql",
+        "ruleType": "NatRule",
+        "ipProtocols": [
+         "TCP"
+        ],
+        "sourceAddresses": [
+         "*"
+        ],
+        "destinationAddresses": [
+         "52.1.1.1"
+        ],
+        "destinationPorts": [
+         "1433"
+        ],
+        "translatedAddress": "10.20.2.4",
+        "translatedPort": "1433"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/publicIPAddresses/pip-fw",
+   "name": "pip-fw",
+   "type": "Microsoft.Network/publicIPAddresses",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "ipAddress": "52.1.1.1",
+    "ipConfiguration": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/hub/providers/Microsoft.Network/azureFirewalls/fw-hub/azureFirewallIpConfigurations/c1"
+    }
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkInterfaces/nic-sql",
+   "name": "nic-sql",
+   "type": "Microsoft.Network/networkInterfaces",
+   "properties": {
+    "ipConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkInterfaces/nic-sql/ipConfigurations/ipconfig1",
+      "name": "ipconfig1",
+      "properties": {
+       "privateIPAddress": "10.20.2.4",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke/subnets/data"
+       }
+      }
+     }
+    ],
+    "virtualMachine": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualMachines/sql01"
+    }
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkInterfaces/nic-web",
+   "name": "nic-web",
+   "type": "Microsoft.Network/networkInterfaces",
+   "properties": {
+    "ipConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkInterfaces/nic-web/ipConfigurations/ipconfig1",
+      "name": "ipconfig1",
+      "properties": {
+       "privateIPAddress": "10.20.3.4",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/virtualNetworks/vnet-spoke/subnets/web"
+       },
+       "publicIPAddress": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/publicIPAddresses/pip-web"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/publicIPAddresses/pip-web",
+   "name": "pip-web",
+   "type": "Microsoft.Network/publicIPAddresses",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "ipAddress": "52.2.2.2",
+    "ipConfiguration": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/spoke/providers/Microsoft.Network/networkInterfaces/nic-web/ipConfigurations/ipconfig1"
+    }
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/networkInterfaces/nic-ollama",
+   "name": "nic-ollama",
+   "type": "Microsoft.Network/networkInterfaces",
+   "properties": {
+    "ipConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/networkInterfaces/nic-ollama/ipConfigurations/ipconfig1",
+      "name": "ipconfig1",
+      "properties": {
+       "privateIPAddress": "10.30.1.4",
+       "subnet": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/virtualNetworks/vnet-ai/subnets/gpu"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama",
+   "name": "lb-ollama",
+   "type": "Microsoft.Network/loadBalancers",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "frontendIPConfigurations": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/frontendIPConfigurations/fe",
+      "name": "fe",
+      "properties": {
+       "publicIPAddress": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/publicIPAddresses/pip-lb"
+       }
+      }
+     }
+    ],
+    "backendAddressPools": [
+     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/backendAddressPools/gpu",
+      "name": "gpu",
+      "properties": {
+       "backendIPConfigurations": [
+        {
+         "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/networkInterfaces/nic-ollama/ipConfigurations/ipconfig1"
+        }
+       ]
+      }
+     }
+    ],
+    "loadBalancingRules": [
+     {
+      "name": "ollama",
+      "properties": {
+       "protocol": "Tcp",
+       "frontendPort": 11434,
+       "backendPort": 11434,
+       "frontendIPConfiguration": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/frontendIPConfigurations/fe"
+       },
+       "backendAddressPool": {
+        "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/backendAddressPools/gpu"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/publicIPAddresses/pip-lb",
+   "name": "pip-lb",
+   "type": "Microsoft.Network/publicIPAddresses",
+   "sku": {
+    "name": "Standard"
+   },
+   "properties": {
+    "ipAddress": "52.5.5.5",
+    "ipConfiguration": {
+     "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/frontendIPConfigurations/fe"
+    }
+   }
+  }
+ ]
+}

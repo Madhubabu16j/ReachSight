@@ -253,7 +253,7 @@ class Engine:
             self.emit(br, "unknown", f"device:{did}:opaque", traffic)
             return
         pieces = [(traffic, br)]
-        if d.subnet:
+        if d.subnet and not d.direct:
             pieces = self.filters(self.t.subnets[d.subnet].fin, pieces, sender, d.subnet, True)
         pieces = self.filters(d.fin, pieces)
         for t, b in pieces:
@@ -316,6 +316,14 @@ class Engine:
                     self.arrive_public(b.dst, t, b)
                 else:
                     self.emit(b, "unknown", "exit:internet", t)
+            elif d.direct:
+                own = self.owner(d.network, b.dst)
+                if own is None:
+                    self.emit(b, "blocked", f"owner:{d.network}", t)
+                elif own[0] == "endpoint":
+                    self.arrive_endpoint(own[1], t, b, None)
+                else:
+                    self.arrive_device(own[1], t, b, None, True)
             else:
                 self.route(d.subnet, t, b)
 
