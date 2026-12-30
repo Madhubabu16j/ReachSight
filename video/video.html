@@ -84,7 +84,7 @@ function pathDiagram(t, d, y0) {
   }
 }
 // the real app window, sliding in from the right, then easing in on the part the voice talks about
-const FOCUS = {app: [0, 100, 1400, 520], gates: [0, 470, 1300, 390], managed: [0, 290, 1100, 340], limits: [0, 290, 1000, 470]};
+const FOCUS = {app: [0, 100, 1400, 520], gates: [0, 470, 1300, 390], managed: [0, 290, 1100, 470], outbound: [0, 290, 1100, 470], limits: [0, 290, 1000, 470]};
 function app(key, t, d) {
   const img = IMG[key]; if (!img) return;
   const a = fade(t, 0, d), s = 1130 / img.width, w = img.width * s, h = img.height * s;
@@ -92,7 +92,7 @@ function app(key, t, d) {
   X.globalAlpha = a;
   X.save(); X.shadowColor = "rgba(0,0,0,0.75)"; X.shadowBlur = 80; X.fillStyle = "#0e151c"; rr(x, y - 36, w, h + 36, 12); X.fill(); X.restore();
   X.globalAlpha = a; X.fillStyle = "#16212b"; rr(x, y - 36, w, h + 36, 12); X.fill();
-  txt("ReachSight 1.0.0", x + 22, y - 12, 17, MUTE, 500, "left", a, B);
+  txt("ReachSight 1.1.0", x + 22, y - 12, 17, MUTE, 500, "left", a, B);
   [0, 1, 2].forEach(i => { X.globalAlpha = a; X.strokeStyle = MUTE; X.lineWidth = 1.5; const cx = x + w - 30 - i * 40; X.strokeRect(cx - 6, y - 24, 12, 12); });
   X.save(); X.beginPath(); X.roundRect(x, y, w, h, [0, 0, 12, 12]); X.clip(); X.imageSmoothingQuality = "high";
   const f = FOCUS[key] || [0, 0, img.width, img.height], z = ease(Math.max(0, Math.min(1, (t - 1.2) / 1.8)));
@@ -109,7 +109,7 @@ function step(t, d, n, label, l1, l2, sub, i) {
   txt(l2, 92, 558, fit, ACC, 700, "left", a, F, -0.5);
   let y = 634;
   for (const line of sub) { txt(line, 96, y, 30, MUTE, 400, "left", fade(t, 0.3, d), B); y += 44; }
-  for (let j = 0; j < 5; j++) { X.globalAlpha = a; X.fillStyle = j === i ? ACC : j < i ? "#3d5563" : "#1f2c38"; rr(96 + j * 58, 980, 46, 6, 3); X.fill(); }
+  for (let j = 0; j < 7; j++) { X.globalAlpha = a; X.fillStyle = j === i ? ACC : j < i ? "#3d5563" : "#1f2c38"; rr(96 + j * 58, 980, 46, 6, 3); X.fill(); }
   X.globalAlpha = 1;
 }
 function twoWays(t, d, T) {
@@ -171,14 +171,32 @@ function uses(t, d) {
     txt(body, x + 36, y + 228, 28, MUTE, 400, "left", b, B);
   });
 }
+// before it ships: Terraform plan, diff, live (real output from the test files)
+function ship(t, d) {
+  const cards = [
+    [0.05, "TERRAFORM PLAN \u00b7 BEFORE APPLY", "$ reachsight scan plan.json",
+     [["[REACHABLE] [AI] 198.18.0.2 -> llm-gpu", RED], ["ports 11434 from anyone on the internet", MUTE]]],
+    [0.32, "WHAT CHANGED", "$ reachsight diff last-month.json today/",
+     [["[NEW]    vm-vllm   8000 from anyone", RED], ["[CLOSED] web-01", ACC]]],
+    [0.6, "ONE STEP", "$ reachsight live aws --region eu-west-1",
+     [["export with your read-only login, then scan", MUTE], ["the temporary export is removed", MUTE]]]];
+  cards.forEach(([f, tag, cmd, lines], i) => {
+    const at = f * d, b = fade(t, at, d), x = 730, y = 150 + i * 268 + (1 - ease((t - at) / 0.5)) * 24;
+    if (b <= 0) return;
+    card(x, y, 1100, 240, b);
+    txt(tag, x + 36, y + 52, 21, ACC, 500, "left", b, M, 3);
+    txt(cmd, x + 36, y + 106, 30, INK, 500, "left", b, M);
+    lines.forEach(([l, c], k) => txt(l, x + 36, y + 156 + k * 42, 27, c, 500, "left", fade(t, at + 0.4, d), M));
+  });
+}
 function tests(t, d) {
   const cards = [
-    [1000000, "random networks, two checkers sharing no code", "0 disagreements", ACC],
-    [59825832, "packets, every one checked by both", "all agree", ACC],
+    [1200000, "random networks, two checkers sharing no code", "0 disagreements", ACC],
+    [72138701, "packets, every one checked by both", "all agree", ACC],
     [12, "bugs planted on purpose", "12 of 12 caught", ACC],
     [4500, "damaged export files", "0 crashes", ACC],
     [3, "clouds, in their own export formats", "AWS · Azure · Google Cloud", AMB],
-    [75, "automated tests on every change", "Windows · Linux · macOS", AMB]];
+    [92, "automated tests on every change", "Windows · Linux · macOS", AMB]];
   cards.forEach(([n, label, res, c], i) => {
     const col = i % 2, row = Math.floor(i / 2), x = 730 + col * 585, y = 150 + row * 262, a = fade(t, 0.15 + i * 0.2, d);
     if (a <= 0) return;
@@ -213,17 +231,19 @@ const SCENE = [
     ["AWS", "Azure", "Google Cloud"].forEach((s, i) => { const b = fade(t, 0.4 + i * 0.25, d); X.font = "500 26px " + B; const w = X.measureText(s).width + 48, x = 960 + (i - 1) * 230 - w / 2;
       X.globalAlpha = b; X.strokeStyle = "#2f4352"; X.lineWidth = 1.5; rr(x, 880, w, 50, 25); X.stroke(); X.globalAlpha = 1; txt(s, x + w / 2, 914, 26, INK, 500, "center", b, B); }); },
   (t, d) => { app("app", t, d); step(t, d, "01", "SEE", "See what's", "really open.", ["Every server the internet can reach,", "on which ports, from where. AI first."], 0); },
-  (t, d) => { app("gates", t, d); step(t, d, "02", "WHY", "Every gate,", "in plain words.", ["A database with no public IP,", "reached through a firewall rule."], 1); },
-  (t, d) => { app("managed", t, d); step(t, d, "03", "AI", "Managed AI,", "checked too.", ["Azure OpenAI and AI Search:", "open, restricted or private."], 2); },
-  (t, d) => { app("limits", t, d); step(t, d, "04", "HONEST", "Unknown is", "never safe.", ["What it cannot see, it says,", "inside the app."], 3); },
+  (t, d) => { app("gates", t, d); step(t, d, "02", "FIX", "Every gate,", "and the fix.", ["The one rule to change, proven:", "take it away, check everything again."], 1); },
+  (t, d) => { app("managed", t, d); step(t, d, "03", "AI", "Managed AI,", "checked too.", ["SageMaker, Azure OpenAI, Vertex AI:", "open, restricted or private."], 2); },
+  (t, d) => { app("outbound", t, d); step(t, d, "04", "OUTBOUND", "Where can your", "AI send data?", ["AI servers that can reach any website,", "and the way they get out."], 3); },
+  (t, d) => { app("limits", t, d); step(t, d, "05", "HONEST", "Unknown is", "never safe.", ["What it cannot see, it says,", "inside the app."], 4); },
+  (t, d) => { ship(t, d); step(t, d, "06", "BEFORE IT SHIPS", "Catch it", "before it ships.", ["Terraform plans, scan-to-scan diffs,", "and export-and-scan in one step."], 5); },
   (t, d) => uses(t, d),
-  (t, d) => { tests(t, d); step(t, d, "05", "TESTED", "A million networks.", "Zero disagreements.", ["Every number is measured,", "every test script is public."], 4); },
+  (t, d) => { tests(t, d); step(t, d, "07", "TESTED", "1.2 million networks.", "Zero disagreements.", ["Every number is measured,", "every test script is public."], 6); },
   (t, d) => { const a = fade(t, 0, d + 9);
     lockup(380, a);
     txt("See what the internet can really reach.", 960, 495, 40, MUTE, 400, "center", fade(t, 0.3, d + 9), B);
     const groups = [
       ["", ["Free", "Open source (MIT)", "Works offline", "Read-only", "No paid AI"], INK],
-      ["Reads", ["AWS", "Azure", "Google Cloud"], MUTE],
+      ["Reads", ["AWS", "Azure", "Google Cloud", "Terraform"], MUTE],
       ["Runs on", ["Windows", "Linux", "macOS"], MUTE],
       ["Reports", ["HTML", "JSON", "CSV", "SARIF"], MUTE]];
     groups.forEach(([head, tags, col], g) => {
