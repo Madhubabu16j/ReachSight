@@ -31,6 +31,7 @@ COMPUTE = {
     "target_ssl_proxies": ["compute", "target-ssl-proxies", "list"],
     "instance_groups": ["compute", "instance-groups", "list"],
     "network_firewall_policies": ["compute", "network-firewall-policies", "list"],
+    "routers": ["compute", "routers", "list"],  # Cloud NAT: which subnets can reach the internet without an external IP
 }
 
 

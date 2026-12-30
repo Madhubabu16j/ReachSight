@@ -51,6 +51,7 @@ def _rule(r, where):
         sport=_parse(bx.ports, r.get("sport", "*"), where),
         dst=_parse(bx.cidrs, r.get("dst", "*"), where),
         dport=_parse(bx.ports, r.get("dport", "*"), where),
+        builtin=bool(r.get("builtin")),
     )
 
 

@@ -1,0 +1,207 @@
+"""The egress view: where can each server send data out to the internet?
+
+The same gates as the inbound walk, turned around. For every server address it follows the outbound filters
+(network card, then subnet), the route table, any firewall the traffic is routed through, and finally how the
+traffic leaves: the server's own public address, a NAT gateway, or the cloud's default outbound access.
+
+Coordinates: rules are evaluated in the engine's "reply" orientation with the server as the fixed address, so a
+set's axes are (protocol, remote address, remote port, server port). The server's own source port is fixed at
+LOCAL_PORT, inside the default ephemeral range of both Linux (32768-60999) and Windows (49152-65535).
+"""
+from types import SimpleNamespace as NS
+
+from . import ai
+from . import boxes as bx
+from .boxes import EMPTY, Boxes
+from .engine import ALL_PORTS, INTERNET, Branch, Engine, lookup
+
+LOCAL_PORT = 50000
+MAX_DEPTH = 8
+WEB_PORTS = (80, 443)
+
+
+def _gate(g):
+    """Outbound rules come back from the reply-oriented evaluation as 'reply:...'; name them as filters."""
+    return "filter:" + g.split(":", 1)[1] if g.startswith("reply:") else g
+
+
+def _remote(intervals):
+    return Boxes.product([(0, 1)], intervals, ALL_PORTS, ALL_PORTS)
+
+
+class Walk:
+    def __init__(self, topo):
+        self.t = topo
+        self.eng = Engine(topo)
+        self.pub = {}
+        for ip, p in topo.public.items():
+            self.pub.setdefault((p.kind, p.ref), []).append(p)
+
+    # ---- one address -----------------------------------------------------------------------------
+    def address(self, e, ip):
+        fam = bx.family(ip)
+        self.res = NS(out=EMPTY, how={}, paths=[], blocked=[], unknown=[], named=[])
+        br = Branch(key=(), dst=ip, src=None, sport=None, dport=LOCAL_PORT, anchor="egress",
+                    seen=frozenset(), hops=0, path=())
+        traffic = _remote(INTERNET[fam])
+        pieces = self.through(e.fout, [(traffic, ())], br)
+        pieces = self.through(self.t.subnets[e.subnet].fout, pieces, br)
+        own = [p for p in self.pub.get(("endpoint", e.id), []) if p.private == ip]
+        self.leave(e.subnet, pieces, br, own, 0, frozenset())
+        return self.res
+
+    def through(self, fids, pieces, br):
+        for fid in fids:
+            f = self.t.filters[fid]
+            nxt = []
+            for traffic, path in pieces:
+                allows, denies, unknowns = self.eng.eval_filter(fid, traffic, br, reply=True)
+                self.res.blocked += [(_gate(g), b) for g, b in denies]
+                self.res.unknown += [(_gate(g), b) for g, b in unknowns]
+                for g, b in allows:
+                    if not f.stateful:  # the answer must get back in through the paired inbound filter
+                        ra, rd, ru = self.eng.eval_filter(f.reply, b, br, reply=False)
+                        self.res.blocked += [("answer:" + g2, b2) for g2, b2 in rd]
+                        self.res.unknown += [("answer:" + g2, b2) for g2, b2 in ru]
+                        b = EMPTY
+                        for _g, b2 in ra:
+                            b = b | b2
+                    if b:
+                        nxt.append((b, path + (_gate(g),)))
+            pieces = nxt
+        return pieces
+
+    def out(self, traffic, path, how):
+        self.res.out = self.res.out | traffic
+        self.res.how[how] = self.res.how.get(how, EMPTY) | traffic
+        if len(self.res.paths) < 20:
+            self.res.paths.append(path + ("exit:" + how,))
+
+    def leave(self, sid, pieces, br, own, depth, seen):
+        s = self.t.subnets[sid]
+        tl = s.table or "-"
+        routes = self.eng.subnet_routes(sid)
+        for traffic, path in pieces:
+            found, left = lookup(routes, traffic.axis(1))
+            if left:
+                self.res.blocked.append((f"route:{tl}:no-route", traffic & _remote(left)))
+            for ints, rs in found:
+                part = traffic & _remote(ints)
+                if not part:
+                    continue
+                if len({r.next for r in rs}) > 1:
+                    self.res.unknown.append((f"route:{tl}:ecmp", part))
+                    continue
+                r = rs[0]
+                gate = f"route:{tl}:{r.id}"
+                p2 = path + (gate,)
+                kind, _, ref = r.next.partition(":")
+                if r.next == "internet":
+                    if own:
+                        self.out(part, p2, "its own public address " + ", ".join(bx.addr_text(p.ip) for p in own))
+                    elif s.egress == "nat":
+                        self.out(part, p2, "the subnet's NAT gateway")
+                    elif s.egress == "default":
+                        self.out(part, p2, "the cloud's default outbound access (no NAT, no public IP)")
+                    elif s.egress == "unknown":
+                        self.res.unknown.append((f"egress:{sid}:nat-not-exported", part))
+                    else:
+                        self.res.blocked.append((f"egress:{sid}:no-public-address", part))
+                elif r.next == "nat":
+                    self.out(part, p2, "a NAT gateway")
+                elif r.next == "none":
+                    self.res.blocked.append((gate, part))
+                elif kind == "device":
+                    self.device(ref, part, p2, br, depth, seen)
+                else:  # VPN / on-premises gateway, peering, transit router: not followed out to the internet
+                    self.res.unknown.append((gate, part))
+
+    def device(self, did, traffic, path, br, depth, seen):
+        x = self.t.devices[did]
+        if depth >= MAX_DEPTH or did in seen:
+            self.res.unknown.append((f"device:{did}:loop", traffic))
+            return
+        if x.kind != "firewall" or x.subnet is None:
+            self.res.unknown.append((f"device:{did}:not-followed", traffic))
+            return
+        if x.fin or x.fout or (not x.direct and self.t.subnets[x.subnet].fin):
+            self.res.unknown.append((f"device:{did}:interface-filters", traffic))
+            return
+        if not x.policy:
+            self.res.blocked.append((f"device:{did}:no-policy", traffic))
+            return
+        before = len(self.res.blocked)
+        pieces = self.through([x.policy], [(traffic, path + ("device:" + did,))], br)
+        if x.names:
+            self.named(x, br, before)
+        own = self.pub.get(("device", did), [])
+        self.leave(x.subnet, pieces, br, own, depth + 1, seen | {did})
+
+    def named(self, x, br, before):
+        """Web traffic the address rules block may still be let out by name (Azure Firewall application rules)."""
+        for n in x.names:
+            if n.get("action") != "allow":
+                continue
+            src = n.get("src", "*")
+            try:
+                ok = src == "*" or bx.within(br.dst, bx.cidrs(src))
+            except (ValueError, TypeError):
+                ok = False
+            ports = [p for p in n.get("ports") or [] if isinstance(p, int)]
+            if not ok:
+                continue
+            web = Boxes.product([(0, 0)], bx.merge(INTERNET[bx.family(br.dst)]), [(p, p) for p in sorted(ports)], ALL_PORTS)
+            hit = any(b & web for _g, b in self.res.blocked[before:])
+            if hit:
+                self.res.named.append({"firewall": x.name, "rule": n.get("rule"), "ports": ports,
+                                       "names": list(n.get("names") or [])})
+
+
+def verdict(r, fam):
+    """-> (word, text). word: anywhere / limited / named / unknown / none."""
+    if r.out:
+        addrs = r.out.axis(1)
+        ports = r.out.axis(2)
+        where = "anywhere on the internet" if addrs == bx.merge(INTERNET[fam]) \
+            else "only " + ", ".join(bx.to_cidrs(addrs)[:6]) + (" (+more)" if len(bx.to_cidrs(addrs)) > 6 else "")
+        from .findings import port_text
+        word = "anywhere" if addrs == bx.merge(INTERNET[fam]) else "limited"
+        return word, f"{where}, on {port_text(ports)}"
+    if r.named:
+        names = sorted({x for n in r.named for x in n["names"]})
+        return "named", "only websites named in firewall rules: " + ", ".join(names[:6]) + (" (+more)" if len(names) > 6 else "")
+    if r.unknown:
+        return "unknown", "cannot tell (" + "; ".join(sorted({g for g, _b in r.unknown})[:3]) + ")"
+    return "none", "cannot reach the internet"
+
+
+def analyse(topo, reach_ports=None):
+    """Every server address -> one egress result, AI workloads first. reach_ports: {endpoint id: [open AI ports]}."""
+    w = Walk(topo)
+    out = []
+    for eid in sorted(topo.endpoints):
+        e = topo.endpoints[eid]
+        kind, why, strength = ai.classify(e.name, topo.assets.get(e.asset), (reach_ports or {}).get(eid, []))
+        for ip in e.ips:
+            if bx.family(ip) == 6 and not any(lo <= ip <= hi for lo, hi in INTERNET[6]):
+                continue  # link-local or private IPv6 cannot leave anyway
+            fam = bx.family(ip)
+            r = w.address(e, ip)
+            word, text = verdict(r, fam)
+            out.append(NS(endpoint=eid, name=e.name, asset=e.asset, ip=bx.addr_text(ip), fam=fam, ai=kind,
+                          ai_reasons=why, ai_strength=strength, word=word, text=text,
+                          how=sorted(r.how), path=list(r.paths[0]) if r.paths else [],
+                          blocked=sorted({g for g, _b in r.blocked}), unknown=sorted({g for g, _b in r.unknown}),
+                          named=r.named))
+    rank = {"anywhere": 0, "named": 1, "limited": 2, "unknown": 3, "none": 4}
+    airank = {"strong": 0, "weak": 1, None: 2}
+    out.sort(key=lambda x: (airank[x.ai_strength], rank[x.word], x.name, x.ip))
+    return out
+
+
+def sentence(x):
+    """The plain-words warning for an AI workload that can send data anywhere."""
+    if x.word == "anywhere" and x.ai:
+        return (f"{x.name} can reach any website. If it is tricked (for example by prompt injection), "
+                "it can send data anywhere.")
+    return f"{x.name}: {x.text}"

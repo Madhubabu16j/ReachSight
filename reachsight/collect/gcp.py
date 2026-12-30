@@ -86,6 +86,7 @@ class Gcp:
             routes_by_net.setdefault(key(r["network"]), []).append(r)
         peer_routes = self.peerings(nets, subs)
 
+        self.nat_subs = self.cloud_nat(subs)
         self.subnet_ids = {}
         self.policies = self.firewall_setup(nets)
         for i in insts:
@@ -125,6 +126,24 @@ class Gcp:
                                                for g in i.get("guestAccelerators") or []]})
         self.load_balancers(nets, routes_by_net, peer_routes)
         return self.ir
+
+    def cloud_nat(self, subs):
+        """Subnets whose servers can reach the internet through Cloud NAT. None = routers not exported."""
+        projects = (self.data.get("projects") or {}).values()
+        if not any("routers" in p for p in projects):
+            self.warn("Cloud Routers were not exported, so outbound access without an external IP is unknown "
+                      "(re-run the export to include them)")
+            return None
+        out = set()
+        for r in self.all("routers"):
+            net, region = key(r.get("network")), tail(r.get("region"))
+            for nat in r.get("nats") or []:
+                mode = nat.get("sourceSubnetworkIpRangesToNat", "")
+                if mode.startswith("ALL_SUBNETWORKS"):
+                    out |= {sk for sk, s in subs.items() if key(s.get("network")) == net and tail(s.get("region")) == region}
+                else:
+                    out |= {key(x.get("name")) for x in nat.get("subnetworks") or []}
+        return out
 
     # ---- peering ------------------------------------------------------------------------------
     def peerings(self, nets, subs):
@@ -168,7 +187,8 @@ class Gcp:
         out += peer_routes
         self.ir["route_tables"].append({"id": "rt@" + sid, "routes": out})
         self.ir["subnets"].append({"id": sid, "name": s.get("name"), "network": nk, "cidrs": cidrs,
-                                   "route_table": "rt@" + sid, "in": [], "out": []})
+                                   "route_table": "rt@" + sid, "in": [], "out": [],
+                                   "egress": "unknown" if self.nat_subs is None else ("nat" if sk in self.nat_subs else "public_ip")})
         return sid
 
     def next_hop(self, r):

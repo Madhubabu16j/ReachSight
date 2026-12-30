@@ -449,6 +449,60 @@
      ],
      "Attributes": []
     }
+   ],
+   "instances": [
+    {
+     "Instances": [
+      {
+       "InstanceId": "i-web",
+       "InstanceType": "t3.small",
+       "ImageId": "ami-0web",
+       "Tags": [
+        {
+         "Key": "Name",
+         "Value": "web-01"
+        }
+       ]
+      },
+      {
+       "InstanceId": "i-app",
+       "InstanceType": "t3.medium",
+       "ImageId": "ami-0app",
+       "Tags": [
+        {
+         "Key": "Name",
+         "Value": "support-bot"
+        },
+        {
+         "Key": "role",
+         "Value": "llm-agent"
+        }
+       ]
+      },
+      {
+       "InstanceId": "i-gpu",
+       "InstanceType": "g5.xlarge",
+       "ImageId": "ami-0gpu",
+       "Tags": [
+        {
+         "Key": "Name",
+         "Value": "gpu-inference"
+        }
+       ]
+      },
+      {
+       "InstanceId": "i-db",
+       "InstanceType": "r6i.large",
+       "ImageId": "ami-0db",
+       "Tags": [
+        {
+         "Key": "Name",
+         "Value": "orders-db"
+        }
+       ]
+      }
+     ]
+    }
    ]
   }
  }

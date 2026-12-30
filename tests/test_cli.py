@@ -129,7 +129,7 @@ class Window(unittest.TestCase):
         from reachsight.__main__ import analyse as an
         app.done(load.demo_paths(), "demo", an(load.demo_paths()), None)
         self.assertEqual(len(app.tree.get_children()), 8)
-        self.assertEqual([v.get() for v in app.tile_vars], ["11", "8", "4", "1", "0"])
+        self.assertEqual([v.get() for v in app.tile_vars], ["11", "8", "5", "1", "0"])
         app.show()
         self.assertIn("Every gate on the way", app.detail.get("1.0", "end"))
         root.destroy()

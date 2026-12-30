@@ -14,7 +14,6 @@ from .. import boxes as bx
 from ..engine import INTERNET
 
 INTERNET_CIDRS = bx.to_cidrs(INTERNET[4] + INTERNET[6])
-AZURE_LB_PROBE = ["168.63.129.16/32"]
 # Default system routes with next hop None (learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview)
 SYSTEM_NONE = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"]
 UDR_PRIORITY, SYSTEM_PRIORITY = 0, 2
@@ -116,7 +115,7 @@ class Azure:
             elif x.lower() == "virtualnetwork":
                 out += self.vnet_space(vnet)
             elif x.lower() == "azureloadbalancer":
-                out += AZURE_LB_PROBE
+                pass  # Azure's own health-probe address (168.63.129.16): the platform never lets internet traffic use it
             else:
                 try:
                     net = ipaddress.ip_network(x, strict=False)
@@ -182,7 +181,7 @@ class Azure:
                                        "destinationAddressPrefix": dst, "protocol": proto, "sourcePortRange": "*",
                                        "destinationPortRange": "*"}} for n, p, d, a, s, dst, proto in NSG_DEFAULTS]
         out = []
-        for r in rules + list(defaults):
+        for k, r in enumerate(rules + list(defaults)):
             rp = r.get("properties") or {}
             if low(rp.get("direction")) != direction.lower():
                 continue
@@ -202,7 +201,8 @@ class Azure:
                         "action": "allow" if low(rp.get("access")) == "allow" else "deny", "proto": proto,
                         "src": src, "dst": dst,
                         "sport": self.ports(rp.get("sourcePortRange"), rp.get("sourcePortRanges")),
-                        "dport": self.ports(rp.get("destinationPortRange"), rp.get("destinationPortRanges"))})
+                        "dport": self.ports(rp.get("destinationPortRange"), rp.get("destinationPortRanges")),
+                        "builtin": k >= len(rules)})  # Azure's default rules cannot be removed
         self.ir["filters"].append({"id": fid, "name": (nsg or {}).get("name", short(nsg_id)), "mode": "first_match",
                                    "default": "deny", "rules": out})
         return fid
@@ -332,7 +332,7 @@ class Azure:
             if p.get("managementIpConfiguration"):
                 self.warn(f"Azure Firewall {fw.get('name')} has a management IP configuration (forced tunnelling); "
                           "DNAT is not supported in that mode, check its DNAT findings by hand")
-            dnat, net_rules = [], []
+            dnat, net_rules, app_rules = [], [], []
             pol_id = low((p.get("firewallPolicy") or {}).get("id"))
             chain = []
             while pol_id:  # parent policies first: their rule collection groups always win
@@ -354,6 +354,8 @@ class Azure:
                                 dnat.append((rid, r, "policy"))
                             elif rt == "networkrule":
                                 net_rules.append((rid, r, act))
+                            elif rt == "applicationrule":
+                                app_rules.append((rid, r, act))
             for c in sorted(p.get("natRuleCollections") or [], key=lambda c: (c.get("properties") or {}).get("priority", 65000)):
                 for r in (c.get("properties") or {}).get("rules") or []:
                     dnat.append((f"{c.get('name')}/{r.get('name')}", r, "classic"))
@@ -361,7 +363,21 @@ class Azure:
                 cp2 = c.get("properties") or {}
                 for r in cp2.get("rules") or []:
                     net_rules.append((f"{c.get('name')}/{r.get('name')}", r, low((cp2.get("action") or {}).get("type"))))
+            for c in sorted(p.get("applicationRuleCollections") or [], key=lambda c: (c.get("properties") or {}).get("priority", 65000)):
+                cp3 = c.get("properties") or {}
+                for r in cp3.get("rules") or []:
+                    app_rules.append((f"{c.get('name')}/{r.get('name')}", r, low((cp3.get("action") or {}).get("type"))))
             vnet = self.vnet_of_subnet[sub]
+            names = []  # application rules: outbound web traffic allowed by name, not by address
+            for rid, r, act in app_rules:
+                src = self.fw_addrs(r, "source", vnet, f"firewall {fw.get('name')} application rule {rid}")
+                if src is None:
+                    continue
+                targets = as_list(r.get("targetFqdns")) + as_list(r.get("targetUrls"))                     + [f"tag:{x}" for x in as_list(r.get("fqdnTags"))] + [f"category:{x}" for x in as_list(r.get("webCategories"))]
+                ports = sorted({int(x.get("port")) for x in r.get("protocols") or []
+                                if isinstance(x, dict) and str(x.get("port", "")).isdigit()}) or [80, 443]
+                names.append({"rule": rid, "action": "deny" if act == "deny" else "allow", "src": src,
+                              "ports": ports, "names": [str(x) for x in targets][:50]})
             rules = []
             for rid, r, _src in dnat:
                 src = self.fw_addrs(r, "source", vnet, f"firewall {fw.get('name')} DNAT {rid}")
@@ -398,7 +414,7 @@ class Azure:
             if self.own(vnet, ip, did):
                 self.ir["devices"].append({"id": did, "name": fw.get("name"), "kind": "firewall",
                                            "subnet": self.subnet_of[sub], "ips": [ip], "stateful": True,
-                                           "policy": fid, "rules": rules})
+                                           "policy": fid, "rules": rules, "names": names})
                 self.next_hop_devices[ip] = did
             for c in confs:
                 pip = ((c.get("properties") or {}).get("publicIPAddress") or {}).get("id")
@@ -667,6 +683,9 @@ class Azure:
                 sp = next((x.get("properties") or {} for x in (self.by_id[vnet].get("properties") or {}).get("subnets") or []
                            if low(x["id"]) == arm_sub), {})
             routes = []
+            # how traffic to the internet leaves when the server has no public IP of its own
+            s["egress"] = "nat" if sp.get("natGateway") else (
+                "public_ip" if sp.get("defaultOutboundAccess") is False else "default")
             udr = tables.get(low((sp.get("routeTable") or {}).get("id")))
             for r in ((udr or {}).get("properties") or {}).get("routes") or []:
                 rp = r.get("properties") or {}
