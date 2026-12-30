@@ -283,16 +283,16 @@ A package, not one file: three clouds plus GUI and reports will be several thous
 
 ## 8. Facts to verify before they are coded
 
-| # | Claim | Where to check |
+| # | Claim | Status (2026-12-31) |
 |---|---|---|
-| 1 | Azure Firewall SNATs inbound DNAT traffic to its private IP | Azure Firewall docs, DNAT / SNAT pages |
-| 2 | Azure Firewall DNAT matches need no separate network rule | Azure Firewall rule processing docs |
-| 3 | Basic public IP retirement date and Standard "closed by default" | Azure public IP docs |
-| 4 | NLB client IP preservation default for instance targets | AWS ELB docs |
-| 5 | GCP Google front-end ranges for proxy LBs | GCP load balancing firewall docs |
-| 6 | GCP firewall policy evaluation order | GCP firewall policies docs |
-| 7 | GCP external IP reply needs the default internet route | GCP routes docs |
-| 8 | ShadowRay (2024) and ~175k exposed Ollama figures | original reports (brief requires this) |
+| 1 | Azure Firewall SNATs inbound DNAT traffic to its private IP | **Confirmed**: "Inbound connections ... are SNATed to one of the firewall private IP addresses" ([known issues](https://learn.microsoft.com/en-us/troubleshoot/azure/firewall/firewall-known-issues), [design guide](https://learn.microsoft.com/en-us/azure/networking/design-guide/azure-firewall)). DNAT is not supported in forced-tunnelling mode: collector must mark that `UNKNOWN` |
+| 2 | Azure Firewall DNAT matches need no separate network rule | **Confirmed**: DNAT adds an implicit network rule ([DNAT tutorial](https://learn.microsoft.com/en-us/azure/firewall/tutorial-firewall-dnat)) → `skip_policy: true` |
+| 3 | Basic public IP retirement date and Standard "closed by default" | **Confirmed**: Basic retired 2025-09-30; Standard is "secure by default and closed to inbound traffic", an NSG must allow; Basic was open by default ([public IP addresses](https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/public-ip-addresses)) |
+| 4 | NLB client IP preservation default | **Confirmed with a nuance**: on for instance targets; for IP targets with TCP/TLS it is **off** by default ([target group attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html)). Collector reads the attribute, defaults by target type |
+| 5 | GCP Google front-end ranges for proxy LBs | to check |
+| 6 | GCP firewall policy evaluation order | **Confirmed**: hierarchical (org → folders) first; VPC rules vs network policies order is configurable, `AFTER_CLASSIC_FIREWALL` by default; `goto_next` passes on ([evaluation order](https://docs.cloud.google.com/firewall/docs/firewall-policies-rule-eval-order)) → a `chain` filter |
+| 7 | GCP external IP reply needs the default internet route | to check |
+| 8 | ShadowRay (2024) and ~175k exposed Ollama figures | **Confirmed, one correction**: ShadowRay by Oligo, March 2024, CVE-2023-48022, exposed Ray clusters ([Oligo](https://www.oligo.security/blog/shadowray-attack-ai-workloads-actively-exploited-in-the-wild)); ShadowRay 2.0 in Nov 2025. The 175,108 exposed Ollama hosts figure is from **SentinelLABS and Censys** (Jan 2026), not the Cloud Security Alliance as the brief said ([SentinelLABS](https://www.sentinelone.com/labs/silent-brothers-ollama-hosts-form-anonymous-ai-network-beyond-platform-guardrails/)). Cite the original reports, not news sites |
 
 Each will be checked against the official page and the link written into the code comment and README.
 
