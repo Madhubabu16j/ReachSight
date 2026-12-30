@@ -1,5 +1,7 @@
 """Terraform input, the egress view, the proven one-rule fixes, port/source splitting and the scan diff."""
+import contextlib
 import copy
+import io
 import json
 import os
 import random
@@ -205,6 +207,62 @@ class Sources(unittest.TestCase):
         f = self.finding([{"id": "a", "action": "allow", "proto": "tcp", "src": ["0.0.0.0/1"], "dport": [[22, 22]]},
                           {"id": "b", "action": "allow", "proto": "tcp", "src": ["128.0.0.0/1"], "dport": [[443, 443]]}])
         self.assertEqual(f.status, "restricted")
+
+
+class Diff(unittest.TestCase):
+    def test_terraform_plan_to_state(self):
+        import tempfile
+        from reachsight import diff
+        from reachsight.__main__ import main
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "terraform")
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.path.join(tmp, "old.json")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["scan", os.path.join(here, "plan.json"), "--out", old]), 0)
+            d = diff.compare(diff.snapshot([old]), diff.snapshot([os.path.join(here, "state.json")]))
+            self.assertEqual(d["counts"], {"new_reachable": 2, "closed": 2, "changed": 0, "egress_worse": 2,
+                                           "managed_worse": 1})
+            self.assertTrue(diff.worse(d))
+            self.assertIn("vm-vllm", diff.text(d))
+            self.assertIn("NEW SERVER, CAN REACH ANYWHERE", diff.text(d))
+            self.assertIn("&lt;x&gt;", diff.html(dict(d, new_reachable=[dict(d["new_reachable"][0], path="<x>")])))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["diff", old, old, "--fail-on", "new"]), 0)
+                self.assertEqual(main(["diff", old, os.path.join(here, "state.json"), "--fail-on", "new"]), 1)
+                self.assertEqual(main(["diff", old, os.path.join(tmp, "missing")]), 2)
+
+    def test_changed_ports(self):
+        from reachsight import diff
+        f = {"status": "reachable", "entry": "1.1.1.1", "target": "t", "asset_name": "web", "ports": "443",
+             "sources": "anyone on the internet"}
+        d = diff.compare({"findings": [f]}, {"findings": [dict(f, ports="22, 443")]})
+        self.assertEqual(d["changed"][0]["what"], ["ports: 443 -> 22, 443"])
+        self.assertFalse(diff.worse(diff.compare({"findings": [f]}, {"findings": []})))
+        self.assertTrue(diff.worse(diff.compare({"findings": [dict(f, status="restricted")]}, {"findings": [f]})))
+
+
+class Live(unittest.TestCase):
+    def test_exports_then_scans(self):
+        import shutil
+        from unittest import mock
+        from reachsight import __main__ as cli
+        from reachsight.export import gcp
+        seen = {}
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "gcp")
+
+        def fake(argv):
+            seen["argv"] = list(argv)
+            for name in os.listdir(src):
+                shutil.copy(os.path.join(src, name), argv[-1])
+            return 0
+        out = io.StringIO()
+        with mock.patch.object(gcp, "main", fake), contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["live", "gcp", "--project", "p1"]), 0)
+        self.assertEqual(seen["argv"][:3], ["--project", "p1", "--out"])
+        self.assertIn("servers truly reachable", out.getvalue())
+        self.assertFalse(os.path.exists(seen["argv"][-1]), "the temporary export folder must be removed")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["live", "gcp", "--out", "x"]), 2)
 
 
 if __name__ == "__main__":

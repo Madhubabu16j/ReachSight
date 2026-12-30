@@ -3,6 +3,8 @@
     reachsight                          open the app
     reachsight scan EXPORT [EXPORT...]  read AWS, Azure or Google Cloud exports (found automatically) and report
     reachsight demo                     the same on the built-in demo estate (AWS · Azure · Google Cloud)
+    reachsight live aws --region R      export with your own login into a temporary folder, then scan it
+    reachsight diff OLD NEW             what changed between two scans (exports, Terraform, or saved JSON reports)
     reachsight prove EXPORT --i-own-these   optional: confirm open paths with plain TCP connections
     reachsight ask EXPORT "question"    optional: ask a model running on this computer (Ollama)
 """
@@ -59,6 +61,17 @@ def main(argv=None):
     ak = sp.add_parser("ask", help="optional: ask a local Ollama model about the report")
     ak.add_argument("paths", nargs="+", metavar="EXPORT", help="exports, then the question as the last argument")
     ak.add_argument("--model", help="Ollama model name (default: the first one installed)")
+    df = sp.add_parser("diff", help="what changed between two scans")
+    df.add_argument("old", help="older scan: export folder, Terraform file, saved model or saved JSON report")
+    df.add_argument("new", help="newer scan, same kinds")
+    df.add_argument("--format", choices=("text", "json", "html"), help="default: text, or taken from --out")
+    df.add_argument("--out", metavar="FILE")
+    df.add_argument("--fail-on", choices=["new", "never"], default="never",
+                    help="exit code 1 if the new scan opens anything the old one did not (for pipelines)")
+    lv = sp.add_parser("live", help="export with your own cloud login, then scan (read-only)", add_help=False)
+    lv.add_argument("cloud", choices=["aws", "azure", "gcp"])
+    lv.add_argument("rest", nargs=argparse.REMAINDER,
+                    help="the export options (for example --region eu-west-1), plus --report FILE and --keep FOLDER")
     sp.add_parser("gui", help="open the app")
     ex = sp.add_parser("export", help="read-only export with your own cloud login (aws, azure or gcp)", add_help=False)
     ex.add_argument("cloud", choices=["aws", "azure", "gcp"])
@@ -76,6 +89,10 @@ def main(argv=None):
         return importlib.import_module(f".export.{a.cloud}", __package__).main(a.rest) or 0
 
     from .collect import CollectError
+    if a.cmd == "diff":
+        return run_diff(a)
+    if a.cmd == "live":
+        return run_live(a)
     paths = load.demo_paths() if a.cmd == "demo" else a.paths
     question = None
     if a.cmd == "ask":
@@ -123,6 +140,56 @@ def main(argv=None):
             fs = [f for f in fs if f.ai] + [m for m in getattr(topo, "managed", []) if m.get("public") == "open"]
         return 1 if fs else 0
     return 0
+
+
+def run_diff(a):
+    from . import diff
+    from .collect import CollectError
+    try:
+        d = diff.compare(diff.snapshot([a.old]), diff.snapshot([a.new]))
+    except (CollectError, ir.IRError, OSError, ValueError) as e:
+        print(f"reachsight: {e}", file=sys.stderr)
+        return 2
+    fmt = a.format or ({"json": "json", "html": "html", "htm": "html"}.get(a.out.lower().rsplit(".", 1)[-1])
+                       if a.out else None) or "text"
+    body = {"text": diff.text, "html": diff.html, "json": lambda x: json.dumps(x, indent=1)}[fmt](d)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
+        print(f"wrote {a.out}")
+    else:
+        print(body)
+    return 1 if a.fail_on == "new" and diff.worse(d) else 0
+
+
+def _take(rest, flag):
+    if flag in rest:
+        i = rest.index(flag)
+        if i + 1 >= len(rest):
+            raise SystemExit(f"reachsight: {flag} needs a value")
+        val = rest[i + 1]
+        del rest[i:i + 2]
+        return val
+    return None
+
+
+def run_live(a):
+    import importlib
+    import tempfile
+    rest = list(a.rest)
+    if "--out" in rest:
+        print("reachsight: live chooses the export folder itself; use --keep FOLDER to keep it, "
+              "and --report FILE for the report", file=sys.stderr)
+        return 2
+    report, keep = _take(rest, "--report"), _take(rest, "--keep")
+    exporter = importlib.import_module(f".export.{a.cloud}", __package__)
+    with tempfile.TemporaryDirectory(prefix="reachsight-") as tmp:
+        folder = keep or tmp
+        code = exporter.main(rest + ["--out", folder]) or 0
+        if code:
+            return code
+        args = ["scan", folder] + (["--out", report] if report else [])
+        return main(args)
 
 
 if __name__ == "__main__":
