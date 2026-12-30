@@ -50,7 +50,8 @@ def _without(topo, c):
 
 
 def _src_text(intervals):
-    if bx.merge(list(bx.ALL_ADDR)) == bx.merge(intervals) or not intervals:
+    from .engine import INTERNET
+    if not intervals or any(not bx.subtract(bx.merge(INTERNET[f]), bx.merge(intervals)) for f in (4, 6)):
         return "anyone"
     cidrs = bx.to_cidrs(intervals)
     if bx.merge(intervals) == bx.merge(bx.cidrs(["0.0.0.0/0"])):
@@ -68,12 +69,12 @@ def describe(topo, c):
     holder, r = _rule(topo, c)
     if kind == "filter":
         src = _src_text(r.src)
-        what = f"rule {rid} in {holder.name} lets {src} in on {port_text(r.dport)}"
+        what = f"rule {rid} in {holder.name} (it lets {src} in on {port_text(r.dport)})"
         change = "Remove it, or narrow its source to the addresses that really need it." \
             if src in ("anyone", "any IPv4 address") else "Remove it, or narrow it to fewer addresses or ports."
         return what, change
     m = r.match
-    what = f"forwarding rule {rid} on {holder.name} sends {_src_text(m.src)} on {port_text(m.dport)} inside"
+    what = f"forwarding rule {rid} on {holder.name} (it sends {_src_text(m.src)} on {port_text(m.dport)} inside)"
     return what, "Remove this forwarding rule, or limit its source addresses."
 
 

@@ -22,6 +22,10 @@ h1{font-size:26px;margin:0}h2{font-size:19px;margin:34px 0 10px}.mute{color:var(
 .reachable,.open{color:var(--red)}.restricted .tag.s{color:var(--amb)}.ai{color:var(--acc)}
 .path{font:12.5px/1.7 Consolas,"Cascadia Mono",monospace;color:var(--mute);word-break:break-all;margin-top:6px}
 ul{margin:6px 0 0 18px;padding:0}li{margin:3px 0}footer{margin-top:40px;font-size:13px}
+.lead{font-size:16px;margin:6px 0 0}.fix{margin-top:8px;padding:8px 12px;border-radius:8px;background:rgba(46,230,197,.08);border:1px solid var(--line)}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px}.chain span.n{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
+.chain span.a{color:var(--mute);font-size:12px}.chain .k-public{color:var(--red)}.chain .k-endpoint{color:var(--acc);font-weight:600}.chain .k-return{color:var(--mute)}
+details{margin-top:6px}summary{cursor:pointer;color:var(--mute);font-size:13px}
 """
 
 
@@ -35,6 +39,18 @@ def logo_data():
         with open(p, "rb") as fh:
             return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
     return ""
+
+
+def chain(path):
+    """The path as a row of gates: a diagram made of text, so it needs no script and no picture."""
+    label = {"public": "internet → public address", "endpoint": "server", "device": "device", "filter": "filter",
+             "route": "route", "link": "link", "return": "reply goes back"}
+    parts = []
+    for step in path:
+        kind, _, rest = step.partition(":")
+        short = rest.rsplit(":", 1)[-1] if kind in ("filter", "route", "return") else rest
+        parts.append(f"<span class='n k-{e(kind)}' title='{e(fnd.describe(step))}'>{e(label.get(kind, kind))}: {e(short)}</span>")
+    return "<div class='chain'>" + "<span class='a'>→</span>".join(parts) + "</div>"
 
 
 def render(topo, regions, warnings=(), sources=()):
@@ -55,6 +71,8 @@ def render(topo, regions, warnings=(), sources=()):
                f"{e(datetime.date.today().isoformat())} · ReachSight {e(__version__)}</div></div></header>")
     if sources:
         out.append("<div class='mute'>Read from: " + ", ".join(e(s) for s in sources) + "</div>")
+    sm = fnd.summary(topo, regions, fs)
+    out.append(f"<p class='lead'>{e(fnd.summary_text(sm))}</p>")
     out.append("<div class='tiles'>"
                f"<div class='tile'><b>{len(topo.public)}</b>public addresses checked</div>"
                f"<div class='tile'><b class='reachable'>{len({f.target for f in reach})}</b>servers reachable from the internet</div>"
@@ -74,7 +92,11 @@ def render(topo, regions, warnings=(), sources=()):
                    f"<div>Ports <b>{e(f.ports)}</b> ({e('/'.join(f.protocols))}) from <b>{e(f.sources)}</b></div>")
         if f.ai:
             out.append(f"<div class='mute'>Why AI ({e(f.ai_strength)} signal): {e('; '.join(f.ai_reasons))}</div>")
-        out.append("<ol class='path'>" + "".join(f"<li>{e(fnd.describe(p))}</li>" for p in f.path) + "</ol></div>")
+        out.append(chain(f.path))
+        if getattr(f, "fix", None):
+            out.append(f"<div class='fix'><b>Fix:</b> {e(fnd.fix_text(f.fix))}</div>")
+        out.append("<details><summary>Every gate on the way, in order</summary><ol class='path'>"
+                   + "".join(f"<li>{e(fnd.describe(p))}</li>" for p in f.path) + "</ol></details></div>")
 
     if managed:
         out.append("<h2>Managed AI services</h2>")
@@ -86,6 +108,25 @@ def render(topo, regions, warnings=(), sources=()):
                        f"<span class='mute'>{e(m.get('service'))}</span><div>Reachable from: <b>{e(m.get('from'))}</b></div>"
                        + (f"<div class='mute'>{e('; '.join(m.get('reasons') or []))}</div>" if m.get("reasons") else "")
                        + "</div>")
+
+    from . import egress
+    eg = egress.get(topo, regions)
+    ai_out = [x for x in eg if x.ai]
+    if ai_out:
+        out.append("<h2>Outbound: where AI workloads can send data</h2><p class='mute'>The agent escape routes: if an AI "
+                   "workload is tricked (for example by prompt injection), this is where it could send your data.</p>")
+        cls = {"anywhere": "", "named": "restricted", "limited": "restricted", "unknown": "unknown", "none": "private"}
+        for x in ai_out:
+            how = f" via {', '.join(x.how)}" if x.how else ""
+            out.append(f"<div class='f {cls[x.word]}'><span class='tag'>{e(x.word.upper())}</span><b>{e(x.name)}</b> "
+                       f"<span class='mute'>({e(x.ip)})</span><div>{e(x.text)}{e(how)}</div>"
+                       + (f"<div class='mute'>{e(egress.sentence(x))}</div>" if x.word == "anywhere" else "")
+                       + "".join(f"<div class='mute'>Firewall {e(n['firewall'])} also lets it reach these names on "
+                                 f"{e(n['ports'])}: {e(', '.join(n['names'][:8]))}</div>" for n in x.named)
+                       + "</div>")
+    others = sorted({x.name for x in eg if not x.ai and x.word == "anywhere"})
+    if others:
+        out.append(f"<p class='mute'>{len(others)} other servers can reach any website: {e(', '.join(others[:20]))}</p>")
 
     if unknown:
         out.append("<h2>Cannot be decided from the export</h2><p class='mute'>These paths pass through something ReachSight "

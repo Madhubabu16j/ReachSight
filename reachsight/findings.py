@@ -72,6 +72,43 @@ def describe(step):
     return step
 
 
+def _opens_to_anyone(r):
+    if r.action != "allow" or getattr(r, "builtin", False):
+        return False
+    return any(not bx.subtract(bx.merge(INTERNET[fam]), bx.merge(r.src)) for fam in (4, 6))
+
+
+def naive(topo):
+    """What a tool that reads one rule at a time would flag: allow rules open to the whole internet in front of a
+    server, and the servers behind them. -> (set of (filter, rule), set of endpoint ids)."""
+    rules, servers = set(), set()
+    for e in topo.endpoints.values():
+        for fid in list(topo.subnets[e.subnet].fin) + list(e.fin):
+            f = topo.filters[fid]
+            for st in ([topo.filters[x] for x in f.stages] if f.mode == "chain" else [f]):
+                for r in st.rules:
+                    if _opens_to_anyone(r):
+                        rules.add((st.id, r.id))
+                        servers.add(e.id)
+    return rules, servers
+
+
+def summary(topo, regions, fs=None):
+    fs = fs if fs is not None else build(topo, regions)
+    reach = {f.target for f in fs if f.status != "blocked"}
+    rules, servers = naive(topo)
+    return NS(servers=len(topo.endpoints), public=len(topo.public), reachable=len(reach),
+              looks_open_blocked=len(servers - reach), naive_warnings=len(rules),
+              ai_reachable=len({f.target for f in fs if f.status != "blocked" and f.ai}),
+              managed_open=sum(1 for m in getattr(topo, "managed", []) if m.get("public") == "open"))
+
+
+def summary_text(sm):
+    return (f"{sm.servers} servers and {sm.public} public addresses checked -> {sm.reachable} servers truly reachable "
+            f"from the internet -> {sm.looks_open_blocked} more look open (a rule allows anyone) but are blocked on the way. "
+            f"A tool that reads one rule at a time would raise {sm.naive_warnings} 'open to the internet' warnings.")
+
+
 def build(topo, regions):
     by_target = {}
     for r in regions:
@@ -104,17 +141,31 @@ def build(topo, regions):
                       status=status, ports=port_text(dports), protocols=protos,
                       sources=who, path=list(rs[0].path), paths=len({r.path for r in rs}),
                       ai=kind, ai_reasons=why, ai_strength=strength))
+    from . import fixes
+    fx, _note = fixes.get(topo, regions)
+    for f in out:
+        if f.status != "blocked":
+            f.fix = fx.get((bx.addr(f.entry), f.target))
     rank = {"reachable": 0, "restricted": 1, "blocked": 2}
     airank = {"strong": 0, "weak": 1, None: 2}
     out.sort(key=lambda f: (rank[f.status], airank[getattr(f, "ai_strength", None)], f.entry))
     return out
 
 
+def fix_text(fix):
+    if fix is None:
+        return None
+    if fix.kind == "several":
+        return f"{fix.what[0].upper()}{fix.what[1:]}. {fix.change}"
+    also = f" It also closes {fix.also} other path(s)." if fix.also else ""
+    return f"Change {fix.what}. {fix.change}{also}"
+
+
 def text(topo, regions, warnings=()):
+    from . import egress
     fs = build(topo, regions)
     reach = [f for f in fs if f.status != "blocked"]
-    lines = [f"{len(topo.public)} public addresses checked, {len({f.target for f in reach})} targets reachable "
-             f"from the internet, {len({f.entry for f in fs} - {f.entry for f in reach})} public addresses lead nowhere.", ""]
+    lines = [summary_text(summary(topo, regions, fs)), ""]
     for f in reach:
         who = f"{f.target_name}" + (f" ({f.asset_name or f.asset})" if f.asset else "")
         tag = f" [AI: {ai.KINDS[f.ai]}]" if f.ai else ""
@@ -123,6 +174,8 @@ def text(topo, regions, warnings=()):
         if f.ai:
             lines.append(f"    why AI ({f.ai_strength} signal): " + "; ".join(f.ai_reasons))
         lines.append("    path: " + "  >  ".join(f.path))
+        if getattr(f, "fix", None):
+            lines.append("    fix: " + fix_text(f.fix))
     managed = getattr(topo, "managed", [])
     if managed:
         order = {"open": 0, "restricted": 1, "private": 2}
@@ -131,6 +184,22 @@ def text(topo, regions, warnings=()):
             lines.append(f"[{str(m.get('public')).upper()}] {m['name']} ({m.get('service')}) - reachable from: {m.get('from')}")
             if m.get("reasons"):
                 lines.append("    " + "; ".join(m["reasons"]))
+    eg = egress.get(topo, regions)
+    ai_out = [x for x in eg if x.ai]
+    if ai_out:
+        lines += ["", "Outbound: where AI workloads can send data (the agent escape routes)"]
+        for x in ai_out:
+            how = f" via {', '.join(x.how)}" if x.how else ""
+            lines.append(f"[{x.word.upper()}] {x.name} ({x.ip}): {x.text}{how}")
+            if x.word == "anywhere":
+                lines.append("    " + egress.sentence(x))
+            for n in x.named:
+                lines.append(f"    firewall {n['firewall']} also lets it reach these names on {n['ports']}: "
+                             + ", ".join(n["names"][:8]))
+    others = sorted({x.name for x in eg if not x.ai and x.word == "anywhere"})
+    if others:
+        lines += ["", f"{len(others)} other servers can reach any website: " + ", ".join(others[:12])
+                  + (" ..." if len(others) > 12 else "")]
     if warnings:
         lines += ["", "Warnings (what could not be modelled exactly):"] + [f"  - {w}" for w in warnings]
     return "\n".join(lines)

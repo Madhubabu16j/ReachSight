@@ -144,13 +144,13 @@ class Egress(unittest.TestCase):
     def test_demo(self):
         topo, regions, _w, _k = analyse(load.demo_paths())
         out = {x.name: x for x in egress.analyse(topo)}
-        self.assertEqual((out["eni-app"].word, out["eni-app"].how), ("anywhere", ["a NAT gateway"]))
+        self.assertEqual((out["support-bot"].word, out["support-bot"].how), ("anywhere", ["a NAT gateway"]))
         self.assertEqual(out["nic-sql"].word, "none")
-        self.assertEqual((out["gpu/nic0"].word, out["gpu/nic0"].how), ("anywhere", ["the subnet's NAT gateway"]))
+        self.assertEqual((out["gpu"].word, out["gpu"].how), ("anywhere", ["the subnet's NAT gateway"]))
         managed = {m["name"]: m["public"] for m in topo.managed}
         self.assertEqual((managed["fraud-model-nb"], managed["studio-research"]), ("open", "private"))
         self.assertEqual((managed["churn-predictor"], managed["claims-llm-private"]), ("open", "private"))
-        self.assertIn("prompt injection", egress.sentence(out["eni-app"]))
+        self.assertIn("prompt injection", egress.sentence(out["support-bot"]))
 
 
 class Fixes(unittest.TestCase):

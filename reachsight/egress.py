@@ -189,7 +189,9 @@ def analyse(topo, reach_ports=None):
             fam = bx.family(ip)
             r = w.address(e, ip)
             word, text = verdict(r, fam)
-            out.append(NS(endpoint=eid, name=e.name, asset=e.asset, ip=bx.addr_text(ip), fam=fam, ai=kind,
+            an = (topo.assets.get(e.asset) or {}).get("name") if e.asset else None
+            out.append(NS(endpoint=eid, name=an if an and an != e.name else e.name, asset=e.asset,
+                          ip=bx.addr_text(ip), fam=fam, ai=kind,
                           ai_reasons=why, ai_strength=strength, word=word, text=text,
                           how=sorted(r.how), path=list(r.paths[0]) if r.paths else [],
                           blocked=sorted({g for g, _b in r.blocked}), unknown=sorted({g for g, _b in r.unknown}),
@@ -197,6 +199,28 @@ def analyse(topo, reach_ports=None):
     rank = {"anywhere": 0, "named": 1, "limited": 2, "unknown": 3, "none": 4}
     airank = {"strong": 0, "weak": 1, None: 2}
     out.sort(key=lambda x: (airank[x.ai_strength], rank[x.word], x.name, x.ip))
+    return out
+
+
+def get(topo, regions):
+    """Computed once per analysis and kept on the topology; AI ports seen reachable feed the AI labels."""
+    if getattr(topo, "_egress", None) is None:
+        from . import findings
+        seen = {}
+        for f in findings.build(topo, regions):
+            if f.status != "blocked":
+                ports = [p for p in ai.PORTS if any(p == q for q in _ports(f.ports))]
+                seen.setdefault(f.target, []).extend(ports)
+        topo._egress = analyse(topo, seen)
+    return topo._egress
+
+
+def _ports(text):
+    out = []
+    for part in str(text).replace("all ports", "1-65535").split(","):
+        lo, _, hi = part.strip().split(" ")[0].partition("-")
+        if lo.isdigit():
+            out += range(int(lo), int(hi or lo) + 1) if int(hi or lo) - int(lo) < 70000 else []
     return out
 
 
