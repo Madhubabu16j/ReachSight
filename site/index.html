@@ -88,8 +88,17 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
   <div>
     <h2>AI first</h2>
     <p class="lead">Servers are labelled AI only with reasons you can check: GPU sizes on all three clouds, AI images, names and tags, and ports that belong to AI tools (Ollama, Ray, Qdrant, Milvus). An ordinary web server on port 8000 is not flagged.</p>
-    <p class="lead">Azure OpenAI, AI Search and Machine Learning workspaces are marked open, restricted or private.</p>
+    <p class="lead">Azure OpenAI, AI Search, Machine Learning, SageMaker notebooks and Studio domains, and Vertex AI endpoints are marked open, restricted or private.</p>
   </div>
+</div></section>
+
+<section><div class="wrap two">
+  <div>
+    <h2>Where can your AI send data?</h2>
+    <p class="lead">An AI agent that is tricked by prompt injection can send your data anywhere it can reach. ReachSight follows every AI server's traffic the other way too: outbound rules, routes, firewalls, and the way out (its own public address, a NAT gateway, or the cloud's default outbound access).</p>
+    <p class="lead">And for every open path it names <b>the one rule to change</b>, proven by removing that rule and running the whole check again.</p>
+  </div>
+  <img class="shot" src="screenshots/outbound.png" alt="Outbound (AI) tab: AI servers that can reach anywhere on the internet, and how">
 </div></section>
 
 <section id="tested"><div class="wrap">
@@ -113,7 +122,9 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
   <pre>reachsight demo                                        # a built-in estate across AWS, Azure and Google Cloud
 reachsight export aws --out aws-export --region eu-west-1   # read-only, with your own login
 reachsight scan aws-export azure-export gcp-export --out report.html
-reachsight scan aws-export --fail-on ai                # exit code 1 if any AI asset is reachable</pre>
+reachsight scan aws-export --fail-on ai                # exit code 1 if any AI asset is reachable
+reachsight scan plan.json                              # a Terraform plan: check before you apply
+reachsight diff last-month.json aws-export             # what changed since the last scan</pre>
   <p class="lead">It is a desktop and command-line tool. There is no phone version.</p>
 </div></section>
 

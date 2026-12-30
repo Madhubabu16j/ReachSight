@@ -234,7 +234,7 @@ and a reference checker that follows one packet at a time ([how](docs/TESTING.md
 - **12 of 12 deliberately planted bugs caught** by the same test, so it is known to find mistakes.
 - Realistic AWS, Azure and Google Cloud test estates with known answers.
 - About 4,500 damaged export files: 0 crashes.
-- 94 automated tests on Windows, Linux and macOS on every change, including the proof behind each fix:
+- 92 automated tests on Windows, Linux and macOS on every change, including the proof behind each fix:
   for every open path in the demo and in 150 random networks, removing the named rule really closes it.
 
 ## Limitations
