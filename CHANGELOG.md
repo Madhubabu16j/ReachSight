@@ -3,6 +3,35 @@
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org):
 1.0.1 fixes bugs, 1.1.0 adds features, 2.0.0 changes how something already works.
 
+## 1.1.0
+
+**New**
+- **The fix.** Every open path names the one rule to change, proven by removing it and running the whole
+  analysis again. Rules the cloud will not let you delete (Azure's default NSG rules) are never suggested.
+  When no single rule closes a path, the rules that each open part of it are listed.
+- **Outbound view.** For every server, AI first: can it reach the whole internet, some of it, only named
+  websites (Azure Firewall application rules), or nothing, and by which way out (its own public address, a
+  NAT gateway, or the cloud's default outbound access). Shown in a new "Outbound (AI)" tab and every report.
+- **Terraform.** `scan` reads `terraform show -json` plans and state for `aws`, `azurerm` and `google`,
+  including modules, so a change can be checked before it is applied.
+- **`diff`** compares two scans (exports, Terraform files or saved JSON reports): newly reachable, closed and
+  changed paths, wider outbound access and managed AI services that became more open. `--fail-on new` for
+  pipelines.
+- **`live`** exports with your own login into a temporary folder and scans it, in one step.
+- **More managed AI:** SageMaker notebook instances and Studio domains with direct internet access; Vertex
+  AI endpoints (export with `--ai-region`). Google TPU and A4 machine types count as AI accelerators.
+- **NAT gateways** are modelled on all three clouds (AWS NAT and egress-only gateways, Azure NAT gateway and
+  default outbound access, Google Cloud NAT).
+- Each report opens with one line comparing the result with a tool that reads one rule at a time.
+- The HTML report draws each path as a row of gates; the full list folds away.
+
+**Fixed**
+- A finding that mixed ports with different sources (for example 443 from anyone, 22 from the office) said
+  "from anyone" for all of them. Each port now lists its own sources, and a finding is only "reachable" when
+  some port is open to anyone.
+- Azure: the `AzureLoadBalancer` service tag no longer counts as internet traffic, which had produced a path
+  that cannot exist.
+
 ## 1.0.0
 
 The first release.

@@ -17,10 +17,10 @@ shows the problem. Please do not attach real exports from your organisation.
 
 | Boundary | Threat | Control |
 |---|---|---|
-| **Tool → your cloud** | Changing a setting | The analysis never connects to a cloud. The exporters run the cloud's own CLI with your login and only call `list`, `describe`, `get` and `show` |
+| **Tool → your cloud** | Changing a setting | The analysis never connects to a cloud. The exporters (and `live`, which runs them) use the cloud's own CLI with your login and only call `list`, `describe`, `get` and `show`. Fixes are suggestions in the report; ReachSight never applies them |
 | **Exports → tool** | Crafted or damaged files meant to crash it | Every translator turns bad input into a clear message. Tested with about 4,500 damaged exports: 0 crashes. Paths stop after 64 hops, so routing loops end |
 | **Tool → network** | Sending your network map anywhere | The analysis has no network code. Only two optional modes connect, and only when asked: `prove` (TCP connect to your own exported addresses, at most 2 a second and 200 in total, no data sent) and `ask` (Ollama on 127.0.0.1 only; any other address is refused) |
-| **Secrets** | A password or key ending up in an export or report | The Azure exporter removes values whose names look like passwords, secrets, keys, connection strings, SAS tokens or custom data before writing. ReachSight never prints them |
+| **Secrets** | A password or key ending up in an export or report | The Azure exporter removes values whose names look like passwords, secrets, keys, connection strings, SAS tokens or custom data before writing. Terraform files are read for network fields only; nothing else from them reaches a report. ReachSight never prints secrets |
 | **Reports → readers** | A report that runs code | HTML reports escape every value and carry a content policy that blocks scripts and outside requests. CSV cells cannot start a spreadsheet formula |
 | **Supply chain** | A dependency being swapped | Python's standard library only. Nothing to download, nothing to pin. Release files come with SHA256SUMS.txt |
 

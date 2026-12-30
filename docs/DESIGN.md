@@ -1,6 +1,10 @@
 # ReachSight design note
 
-Status: draft 1, 2026-12-31. Written before any engine code. Nothing here is built yet.
+Status: written before the engine (2026-12-31) and kept as the design record. It is built; version 1.1.0
+added NAT routes (`next: "nat"`, blocked inbound), a per-subnet way out (`egress`: `public_ip`, `nat`,
+`default`, `unknown`), the outbound view (`reachsight/egress.py`), proven one-rule fixes
+(`reachsight/fixes.py`), Terraform input (`reachsight/collect/terraform.py`) and the scan diff
+(`reachsight/diff.py`).
 
 This note fixes four things before the engine is written:
 

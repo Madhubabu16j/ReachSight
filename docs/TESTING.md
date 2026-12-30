@@ -65,8 +65,26 @@ addresses) and checks that ReachSight either works or stops with a clear message
 Ray, vector databases, AI images) and, as importantly, **stay quiet** for an ordinary web server, mail server
 or API on port 8000 with no other AI sign. Every label must carry its reasons.
 
+## 6. Fixes, outbound, Terraform and diff (1.1.0)
+
+`tests/test_v11.py`:
+
+- **Every fix is proven.** For every open path in the demo, and in 150 random networks from the fuzzer, the
+  named rule is removed and the whole analysis run again: the path must be gone. When no single rule closes
+  a path the answer must say so ("several"), and each rule it lists must really open part of it.
+- **Outbound.** Known answers on the demo across all three clouds: through a NAT gateway, through the cloud's
+  default outbound access, through a firewall that denies everything, and through a route the model cannot
+  see (UNKNOWN). "Anywhere" is only used when every internet address is reachable on tcp/443.
+- **Terraform.** A plan with modules and values that are only known after apply, and a state file across
+  `aws`, `azurerm` and `google`; damaged Terraform files stop with a clear message.
+- **Diff and live.** Plan-to-state comparison with known counts; ports and status changes; `--fail-on new`
+  exit codes; `live` removes its temporary export folder.
+- The fuzzer now also produces NAT-gateway routes (`nat`), which must block inbound traffic like `none`.
+
 ## What is not proven yet
 
+- Other people's real estates, and the clouds' own analyzers as judges (for example AWS Reachability
+  Analyzer on the same network). Both need live accounts, so they have not been done.
 - Real cloud networks. The cloud rules come from official documentation (`docs/DESIGN.md` section 8), but
   three behaviours still need a live test network: Azure peering flag direction, Google external IP replies
   with no internet route, and AWS NLB replies for IP targets.
