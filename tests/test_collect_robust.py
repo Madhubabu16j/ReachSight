@@ -30,7 +30,7 @@ def paths(x, path=()):
 
 
 class Robust(unittest.TestCase):
-    def damage(self, convert, sample, rounds=400, seed=3):
+    def damage(self, convert, sample, rounds=1500, seed=3):
         rnd = random.Random(seed)
         all_paths = list(paths(sample))
         for _ in range(rounds):

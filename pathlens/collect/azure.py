@@ -241,7 +241,8 @@ class Azure:
         vnets = self.of("Microsoft.Network/virtualNetworks")
         for v in vnets:
             p = v.get("properties") or {}
-            self.vnet_prefixes[low(v["id"])] = list((p.get("addressSpace") or {}).get("addressPrefixes") or [])
+            self.vnet_prefixes[low(v["id"])] = [x for x in (p.get("addressSpace") or {}).get("addressPrefixes") or []
+                                                if isinstance(x, str)]
         for v in vnets:
             vid = low(v["id"])
             p = v.get("properties") or {}
