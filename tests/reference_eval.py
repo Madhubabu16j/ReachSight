@@ -396,7 +396,7 @@ class Ref:
         rid, nxt = r
         gate = f"route:{tid}:{rid}"
         kind, _, ref = nxt.partition(":")
-        if nxt == "none":
+        if nxt in ("none", "nat"):
             return fail("blocked", gate)
         if nxt in ("gateway", "internet") or kind == "network":
             return fail("unknown", gate)
@@ -427,7 +427,7 @@ class Ref:
             if r2 == "ecmp":
                 return fail("unknown", f"route:{rt['route_table']}:ecmp")
             g2 = f"route:{rt['route_table']}:{r2[0]}"
-            if r2[1] == "none":
+            if r2[1] in ("none", "nat"):
                 return fail("blocked", g2)
             if not r2[1].startswith("network:"):
                 return fail("unknown", g2)

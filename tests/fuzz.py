@@ -199,7 +199,7 @@ def generate(seed):
     prefixes = ["0.0.0.0/0", "0.0.0.0/0", "::/0", "10.0.0.0/8", "20.0.0.0/8", "203.0.113.0/24", "2001:db8::/32",
                 "128.0.0.0/1", "198.51.100.0/24"] + [c for n in t["networks"] for c in n["cidrs"]] \
         + [s["cidrs"][0] for s in t["subnets"]] + [a + "/32" for a in addrs[4][:3]]
-    nexts = ["internet"] * 4 + ["local", "none", "gateway"] + [f"device:{d['id']}" for d in t["devices"]] * 2 \
+    nexts = ["internet"] * 4 + ["local", "none", "gateway", "nat"] + [f"device:{d['id']}" for d in t["devices"]] * 2 \
         + [f"link:{l['id']}" for l in t["links"]] * 2
 
     if len(nets) >= 2 and rnd.random() < 0.3:

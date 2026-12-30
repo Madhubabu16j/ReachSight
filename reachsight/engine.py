@@ -367,7 +367,7 @@ class Engine:
         gate = f"route:{tl}:{r.id}"
         br = br.via(gate)
         kind, _, ref = r.next.partition(":")
-        if r.next == "none":
+        if r.next in ("none", "nat"):  # a NAT gateway only lets connections out, never in
             return self.emit(br, "blocked", gate, traffic)
         if r.next in ("gateway", "internet") or kind == "network":
             return self.emit(br, "unknown", gate, traffic)
@@ -403,7 +403,7 @@ class Engine:
             g2 = f"route:{rt.table}:{r2.id}"
             br = br.via(g2)
             k2, _, m = r2.next.partition(":")
-            if r2.next == "none":
+            if r2.next in ("none", "nat"):
                 return self.emit(br, "blocked", g2, traffic)
             if k2 != "network":
                 return self.emit(br, "unknown", g2, traffic)

@@ -11,7 +11,8 @@ FORMAT = "reachsight-ir/1"
 FILTER_MODES = ("first_match", "deny_first", "union", "chain")
 ACTIONS = ("allow", "deny", "next")
 DEVICE_KINDS = ("firewall", "proxy", "lb", "opaque")
-SIMPLE_NEXT = ("local", "internet", "none", "gateway")
+SIMPLE_NEXT = ("local", "internet", "none", "gateway", "nat")
+EGRESS = ("public_ip", "nat", "default", "unknown")
 
 
 class IRError(ValueError):
@@ -144,7 +145,8 @@ def _load(data):
         _need(rt is None or rt in t.tables, f"subnet {i}: unknown route table {rt!r}")
         t.subnets[i] = NS(id=i, network=s["network"], cidrs=_parse(bx.cidrs, s.get("cidrs", []), f"subnet {i}"),
                           table=rt, fin=flist(s.get("in"), f"subnet {i}"), fout=flist(s.get("out"), f"subnet {i}"),
-                          name=s.get("name", i))
+                          name=s.get("name", i), egress=s.get("egress") or "public_ip")
+        _need(t.subnets[i].egress in EGRESS, f"subnet {i}: unknown egress mode {s.get('egress')!r}")
 
     def own(net, ip, who):
         key = (net, ip)
@@ -184,7 +186,8 @@ def _load(data):
                           eph=(int(eph[0]), int(eph[1])), stateful=bool(d.get("stateful", kind == "firewall")),
                           direct=bool(d.get("direct")), platform_reply=d.get("reply", "route") == "platform",
                           fin=flist(d.get("in"), f"device {i}"), fout=flist(d.get("out"), f"device {i}"),
-                          policy=pol, rules=rules, name=d.get("name", i))
+                          policy=pol, rules=rules, name=d.get("name", i),
+                          names=[n for n in d.get("names") or [] if isinstance(n, dict)])
         _need(not (d.get("direct") and not sub), f"device {i}: a direct device needs a subnet")
         _need(eph[0] <= eph[1] and 1 <= eph[0] and eph[1] <= 65535, f"device {i}: bad ephemeral range")
         if sub:

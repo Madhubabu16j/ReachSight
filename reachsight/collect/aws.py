@@ -401,7 +401,7 @@ class Aws:
             did = vpce_eni.get(g or ro.get("VpcEndpointId"))
             return f"device:{did}" if did else "gateway"
         if ro.get("NatGatewayId") or ro.get("EgressOnlyInternetGatewayId"):
-            return "none"  # outbound-only: a reply to an inbound connection sent here is lost
+            return "nat"  # outbound-only: lets connections out; a reply to an inbound connection sent here is lost
         if ro.get("TransitGatewayId"):
             t = assoc.get((ro["TransitGatewayId"], vpc))
             return f"router:{t}" if t else "gateway"
