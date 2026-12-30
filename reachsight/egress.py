@@ -158,14 +158,15 @@ class Walk:
 
 
 def verdict(r, fam):
-    """-> (word, text). word: anywhere / limited / named / unknown / none."""
+    """-> (word, text). word: anywhere (any website: every address on HTTPS) / limited / named / unknown / none."""
     if r.out:
         addrs = r.out.axis(1)
         ports = r.out.axis(2)
         where = "anywhere on the internet" if addrs == bx.merge(INTERNET[fam]) \
             else "only " + ", ".join(bx.to_cidrs(addrs)[:6]) + (" (+more)" if len(bx.to_cidrs(addrs)) > 6 else "")
         from .findings import port_text
-        word = "anywhere" if addrs == bx.merge(INTERNET[fam]) else "limited"
+        web = r.out & Boxes.product([(0, 0)], list(bx.ALL_ADDR), [(443, 443)], ALL_PORTS)
+        word = "anywhere" if web and web.axis(1) == bx.merge(INTERNET[fam]) else "limited"
         return word, f"{where}, on {port_text(ports)}"
     if r.named:
         names = sorted({x for n in r.named for x in n["names"]})

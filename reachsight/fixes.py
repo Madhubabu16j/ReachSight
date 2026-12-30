@@ -58,6 +58,10 @@ def _src_text(intervals):
     return ", ".join(cidrs[:3]) + (f" (+{len(cidrs) - 3} more)" if len(cidrs) > 3 else "")
 
 
+def _holder_name(topo, kind, oid):
+    return (topo.filters[oid] if kind == "filter" else topo.devices[oid]).name
+
+
 def describe(topo, c):
     from .findings import port_text
     kind, oid, rid = c
@@ -98,6 +102,12 @@ def compute(topo, regions, budget=TIME_BUDGET):
     for key in base:
         opts = [c for c, shut in closed.items() if key in shut]
         if not opts:
+            parts = sorted({c for c in closed if key in where[c]}, key=lambda c: -where[c][key])
+            if parts:
+                names = "; ".join(f"{rid} in {_holder_name(topo, k, o)}" for k, o, rid in parts[:6])
+                out[key] = NS(kind="several", owner=None, rule=None, also=0,
+                              what=f"no single rule closes it; these rules each open part of it: {names}",
+                              change="Change each of them (or put one deny rule in front of the server).")
             continue
         best = max(opts, key=lambda c: (where[c].get(key, -1), -len(closed[c]), c[0] == "filter"))
         what, change = describe(topo, best)

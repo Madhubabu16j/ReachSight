@@ -190,6 +190,8 @@ class Addresses:
         self.count = 0
 
     def private(self, cidr):
+        if not isinstance(cidr, str):
+            return None
         try:
             net = ipaddress.ip_network(cidr, strict=False)
         except (ValueError, TypeError):
@@ -808,7 +810,7 @@ def gcp(d, addrs):
         n = next((x for x in nets.values() if x["selfLink"] == gref(r, _attr(r, "network"), "network")), None)
         if n is not None:
             n["peerings"].append({"network": gref(r, _attr(r, "peer_network"), "peer_network"), "state": "ACTIVE"})
-    return {"projects": {"terraform": out}}
+    return {"projects": {"terraform": out}, "source": "terraform"}
 
 
 def split(doc):
@@ -840,6 +842,7 @@ def split(doc):
     return parts, managed, warnings
 
 
+@guarded
 def convert(doc):
     """-> (IR dict, warnings), merging the clouds the plan contains."""
     from . import aws as aws_t, azure as az_t, gcp as gcp_t

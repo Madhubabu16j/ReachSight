@@ -224,7 +224,8 @@ class Gcp:
                 self.warn(f"hierarchical policy {p.get('displayName') or p.get('name')} is attached to a folder; "
                           "folder membership of projects is not exported, so it is left out")
         if not self.data.get("hierarchical_policies"):
-            self.warn("hierarchical firewall policies were not exported (needs --organization); if your organization "
+            where = "are not part of this Terraform file" if self.data.get("source") == "terraform"                 else "were not exported (needs --organization)"
+            self.warn(f"hierarchical firewall policies {where}; if your organization "
                       "uses them, their rules run first and can close or open paths, so findings may differ from reality")
         self.order = {nk: n.get("networkFirewallPolicyEnforcementOrder", "AFTER_CLASSIC_FIREWALL") for nk, n in nets.items()}
         self.inst_index = []
