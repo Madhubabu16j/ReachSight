@@ -105,7 +105,7 @@ class App:
         self.detail.tag_configure("h", foreground=ACC, font=(FONT[0], 11, "bold"))
         self.detail.tag_configure("m", foreground=MUTE)
         pane.add(self.tree, stretch="always")
-        pane.add(self.detail, height=230)
+        pane.add(self.detail, height=340)
         nb.add(pane, text="Reachable from the internet")
         self.outbound = self.text_tab("Outbound (AI)")
         self.managed = self.text_tab("Managed AI services")
@@ -188,14 +188,16 @@ class App:
         kids = self.tree.get_children()
         if kids:
             self.tree.selection_set(kids[0])
-        parts = []
+        parts = [("AI services the cloud runs for you (SageMaker, Azure OpenAI, Vertex AI and others). They have no "
+                  "server or firewall of their own, so the only gate is the service's own public-access setting. "
+                  "OPEN means anyone on the internet can call it.\n\n", "m")]
         order = {"open": 0, "restricted": 1, "private": 2}
         for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 3), m.get("name"))):
             st = m.get("public")
             parts += [(f"{str(st).upper():<12}", {"open": "bad", "restricted": "amb"}.get(st, "h")),
                       (f"{m.get('name')}", "h"), f"   {m.get('service')}\n   reachable from: {m.get('from')}\n",
                       ("   " + "; ".join(m.get("reasons") or []) + "\n\n", "m")]
-        self.put(self.managed, *(parts or [("No managed AI services in this export.", "m")]))
+        self.put(self.managed, *(parts if managed else [("No managed AI services in this export.", "m")]))
         from . import egress
         eg = egress.get(topo, regions)
         out = [("Where AI workloads can send data. If one is tricked (for example by prompt injection), "
@@ -225,14 +227,16 @@ class App:
             self.put(self.detail, ("Cannot be decided\n", "h"), "The path passes a gate ReachSight cannot see inside:\n",
                      *[f"  {g}\n" for g in f.unknown])
             return
+        who = "Anyone on the internet" if f.status == "reachable" else f"Only {f.sources}"
         parts = [(f"{f.entry} → {f.target_name}\n", "h"),
-                 f"Ports {f.ports} ({'/'.join(f.protocols)}) from {f.sources}\n"]
+                 f"{who} can open port {f.ports} ({'/'.join(f.protocols)}) on this server. "
+                 "Every gate below lets it through, and the reply gets back out.\n"]
         if f.ai:
             parts.append((f"Why AI ({f.ai_strength} signal): {'; '.join(f.ai_reasons)}\n", "m"))
-        if getattr(f, "fix", None):
-            parts += [("\nFix\n", "h"), findings.fix_text(f.fix) + "\n"]
-        parts.append(("\nEvery gate on the way, in order:\n", "h"))
+        parts.append(("\nHow they get in, step by step:\n", "h"))
         parts += [f"  {i + 1:>2}. {findings.describe(p)}\n" for i, p in enumerate(f.path)]
+        if getattr(f, "fix", None):
+            parts += [("\nFix (checked: this one change closes the path)\n", "h"), findings.fix_text(f.fix) + "\n"]
         self.put(self.detail, *parts)
 
     def save(self):
@@ -255,6 +259,11 @@ class App:
         if not self.result:
             messagebox.showinfo("ReachSight", "Open an export first.")
             return
+        if self.label:  # the demo: its addresses are made up and belong to other people
+            messagebox.showinfo("Prove", "Prove only works on your own export. The demo's addresses are made up, "
+                                "and on the real internet they belong to other people, so ReachSight will not "
+                                "connect to them.")
+            return
         from . import prove
         if not messagebox.askyesno("Prove (optional)", prove.WARNING + "\n\nDo you own, or have permission to test, "
                                    "every public address in this export?", icon="warning", default="no"):
@@ -262,7 +271,10 @@ class App:
         topo, regions, _, _ = self.result
         win = tk.Toplevel(self.root, bg=BG)
         win.title("Prove")
-        t = tk.Text(win, bg=CARD, fg=INK, font=("Consolas", 10), width=110, height=26)
+        t = tk.Text(win, bg=CARD, fg=INK, font=("Consolas", 10), width=110, height=26, wrap="none")
+        xs = ttk.Scrollbar(win, orient="horizontal", command=t.xview)
+        t.configure(xscrollcommand=xs.set)
+        xs.pack(side="bottom", fill="x")
         t.pack(fill="both", expand=True)
 
         def out(line):

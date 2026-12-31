@@ -10,6 +10,7 @@
 """
 import argparse
 import json
+import os
 import sys
 
 from . import __version__, engine, findings, ir, load
@@ -107,6 +108,11 @@ def main(argv=None):
 
     if a.cmd == "prove":
         from . import prove
+        demo = {os.path.normcase(os.path.abspath(p)) for p in load.demo_paths()}
+        if any(os.path.normcase(os.path.abspath(p)) in demo for p in paths):
+            print("reachsight: prove only works on your own export; the demo's addresses are made up "
+                  "and belong to other people on the real internet", file=sys.stderr)
+            return 2
         try:
             prove.run(topo, regions, a.i_own_these)
         except PermissionError as e:

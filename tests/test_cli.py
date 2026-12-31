@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -98,6 +99,13 @@ class Prove(unittest.TestCase):
         self.assertTrue(all(s >= 1 / prove.RATE for s in sleeps))
         self.assertLessEqual(len(res), prove.LIMIT)
 
+    def test_refuses_demo(self):
+        with mock.patch.object(prove, "run") as run:
+            code, _, err = quiet(["prove", load.demo_paths()[0], "--i-own-these"])
+        self.assertEqual(code, 2)
+        self.assertIn("own export", err)
+        run.assert_not_called()
+
     def test_port_text(self):
         self.assertEqual(prove.ports_from_text("22, 8888"), [22, 8888])
         self.assertEqual(prove.ports_from_text("1000-1100"), list(range(1000, 1010)))
@@ -134,7 +142,7 @@ class Window(unittest.TestCase):
         self.assertEqual(len(app.tree.get_children()), 8)
         self.assertEqual([v.get() for v in app.tile_vars], ["11", "8", "5", "3", "0"])
         app.show()
-        self.assertIn("Every gate on the way", app.detail.get("1.0", "end"))
+        self.assertIn("How they get in, step by step", app.detail.get("1.0", "end"))
         root.destroy()
 
 
