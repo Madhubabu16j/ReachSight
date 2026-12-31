@@ -263,9 +263,11 @@ and a reference checker that follows one packet at a time ([how](docs/TESTING.md
 
 ## Video and landing page
 
-- A three-minute explainer, `ReachSight-explainer.mp4` (and a smaller `-phone` copy), is attached to the release.
-  It is built from `video/` (script, scenes, voice) with `python video/voices.py` and `python video/build.py`.
-- `site/` is a ready-to-publish landing page (plain HTML, no scripts). Put `ReachSight-explainer.mp4` beside
+- Two videos are attached to the release, each with a smaller `-phone` copy: `ReachSight-short.mp4` (under two
+  minutes, for posting) and `ReachSight-explainer.mp4` (three minutes, the full tour).
+  They are built from `video/` (scenes, voice; the short cut's script is `video/short/script.txt`) with
+  `python video/voices.py` and `python video/build.py [--short]`.
+- `site/` is a ready-to-publish landing page (plain HTML, no scripts). Put `ReachSight-short.mp4` beside
   it as `reachsight-video.mp4`, then publish the folder with GitHub Pages or any static host.
 
 ## For developers

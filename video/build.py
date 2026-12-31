@@ -1,7 +1,8 @@
 """Inline the logo, app screenshots and voice into video/build/index.html, then serve it on 127.0.0.1 so a
 browser can record it. The recording is POSTed back to /save and written to video/out/.
 
-    python video/build.py [port]
+    python video/build.py [port] [--short]
+--short builds the posting cut (under 2 minutes) from video/short/voice: render("ReachSight-short", ...).
 Open http://127.0.0.1:PORT/ and run  render("ReachSight-explainer", "ReachSight-explainer-phone")  in the page:
 it draws every frame and writes finished MP4 files (1080p and 720p) to video/out/, no ffmpeg needed.
 """
@@ -21,15 +22,17 @@ def data_url(path, mime):
         return f"data:{mime};base64," + base64.b64encode(fh.read()).decode()
 
 
-def build():
+def build(short=False):
     shots = os.path.join(ROOT, "docs", "screenshots")
     data = {"logo": data_url(os.path.join(ROOT, "assets", "logo.png"), "image/png")}
     for k in ("app", "managed", "outbound", "limits"):
         data[k] = data_url(os.path.join(shots, k + ".png"), "image/png")
-    vdir = os.path.join(HERE, "voice")
+    vdir = os.path.join(HERE, "short", "voice") if short else os.path.join(HERE, "voice")
     voice = [data_url(os.path.join(vdir, n), "audio/mpeg") for n in sorted(os.listdir(vdir)) if n.endswith(".mp3")]
     with open(os.path.join(HERE, "video.html"), encoding="utf-8") as fh:
         page = fh.read()
+    if short:
+        page = page.replace('const CUT = "full";', 'const CUT = "short";', 1)
     page = page.replace("const DATA = {}, VOICE = [];", f"const DATA = {json.dumps(data)}, VOICE = {json.dumps(voice)};", 1)
     os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
     with open(os.path.join(HERE, "build", "index.html"), "w", encoding="utf-8") as fh:
@@ -58,7 +61,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    build()
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8770
+    args = [a for a in sys.argv[1:] if a != "--short"]
+    build(short="--short" in sys.argv)
+    port = int(args[0]) if args else 8770
     print(f"serving http://127.0.0.1:{port}/", flush=True)
     http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

@@ -10,6 +10,7 @@ const C = document.getElementById("c"), X = C.getContext("2d"), q = new URLSearc
 const W = 1920, H = 1080, F = "Bahnschrift, 'Segoe UI', sans-serif", B = "'Segoe UI', sans-serif", M = "'Cascadia Mono', Consolas, monospace";
 const CARD = "#111922", EDGE = "#1f2c38", INK = "#eef6f4", MUTE = "#93a1ad", DIM = "#556270";
 const ACC = "#2ee6c5", RED = "#ff6b6b", AMB = "#ffc35c", BLU = "#7ab8ff", GRN = "#5be38a", VIO = "#a78bfa";
+const CUT = "full";
 const DATA = {}, VOICE = [];          // filled by build.py
 const IMG = {}, BUF = [];
 let START = [], DURATION = 60;
@@ -92,6 +93,7 @@ const STEPS = ["SEE", "FIX", "AI", "OUTBOUND", "HONEST", "BEFORE IT SHIPS", "TES
 function head(t, d, tag, color, l1, l2, step) {
   const a = fade(t, 0, d);
   logo(84, 46, 40, a); txt("ReachSight", 136, 78, 26, INK, 700, "left", a);
+  if (CUT === "short") { tag = tag.replace(/^\d+ \/ /, ""); step = -1; }   // no numbered steps in the short cut
   const w = chip(tag, 84, 152, color, a);
   X.font = "700 56px " + F; const w1 = X.measureText(l1 + " ").width;
   txt(l1, 84 + w + 24, 156, 56, INK, 700, "left", a, F, -0.5);
@@ -282,7 +284,7 @@ function testsB(t, d) {
   }
   const b = fade(t, 0.55 * d, d), y = 760;
   card(150, y, 1640, 200, b, "#24413a", "#0c1712");
-  txt("93", 230, y + 128, 96, INK, 700, "left", b, F);
+  txt(CUT === "short" ? "94" : "93", 230, y + 128, 96, INK, 700, "left", b, F);
   txt("automated tests,", 400, y + 90, 32, INK, 600, "left", b, B); txt("on every change", 400, y + 138, 30, MUTE, 400, "left", b, B);
   ["Windows", "macOS", "Linux"].forEach((s, i) => { const bb = fade(t, 0.6 * d + i * 0.25, d), x = 760 + i * 210;
     X.globalAlpha = bb; X.strokeStyle = GRN; X.lineWidth = 2; rr(x, y + 70, 190, 64, 32); X.stroke(); X.globalAlpha = 1; txt(s + " ✓", x + 95, y + 113, 28, GRN, 600, "center", bb, B); });
@@ -369,6 +371,28 @@ const SCENE = [
     });
     txt("github.com/Madhubabu16j/ReachSight", 960, 900, 34, ACC, 600, "center", fade(t, 1.6, d + 9), M); }],
 ];
+// ---- the short cut (under 2 minutes, for posting): video/short/script.txt, one line per scene below ------------
+const FULL_SCENE = SCENE.slice();
+const SHORT_SCENE = [
+  ["intro", (t, d) => {
+    txt("Thousands of rules.", 960, 450, 92, INK, 700, "center", fade(t, 0.1, d), F, -0.5);
+    txt("Which servers, databases and AI", 960, 590, 54, MUTE, 500, "center", fade(t, 0.45 * d, d), F);
+    txt("can a stranger on the internet really reach?", 960, 662, 54, ACC, 700, "center", fade(t, 0.5 * d, d), F); }],
+  FULL_SCENE[2],
+  ["brand", (t, d) => { const a = fade(t, 0, d);
+    lockup(430, a, 110);
+    txt("follows every real path in from the internet, gate by gate", 960, 540, 36, MUTE, 400, "center", fade(t, 0.25 * d, d), B);
+    X.font = "500 30px " + B; const names = ["AWS", "Azure", "Google Cloud", "Terraform"], ws = names.map(s => X.measureText(s).width + 60);
+    let x = 960 - (ws.reduce((p, w) => p + w, 0) + 3 * 28) / 2;
+    names.forEach((s, i) => { const b = fade(t, 0.3 * d + i * 0.25, d), w = ws[i];
+      X.globalAlpha = b; X.strokeStyle = ACC; X.lineWidth = 2; rr(x, 620, w, 62, 31); X.stroke(); X.globalAlpha = 1; txt(s, x + w / 2, 662, 30, INK, 500, "center", b, B); x += w + 28; });
+    txt("servers  ·  databases  ·  AI", 960, 790, 34, INK, 600, "center", fade(t, 0.6 * d, d), B);
+    txt("offline  ·  read-only  ·  free", 960, 850, 30, GRN, 600, "center", fade(t, 0.7 * d, d), B); }],
+  FULL_SCENE[5], FULL_SCENE[6], FULL_SCENE[8], FULL_SCENE[9], FULL_SCENE[10], FULL_SCENE[13], FULL_SCENE[14], FULL_SCENE[15],
+  ["end", (t, d) => { FULL_SCENE[16][1](t, d);
+    txt("Other clouds plug in through one open network format.", 960, 852, 28, MUTE, 400, "center", fade(t, 1.2, d + 9), B); }],
+];
+if (CUT === "short") SCENE.splice(0, SCENE.length, ...SHORT_SCENE);
 function draw2(T) {
   let cur = 0;
   for (let i = 0; i < SCENE.length; i++) if (T >= (i === 0 ? 0 : START[i] - 0.05)) cur = i;
