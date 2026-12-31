@@ -130,8 +130,10 @@ The limits are part of the app, not hidden in a footnote.
 
 | You have | Get |
 |---|---|
-| **Windows** | `ReachSight-1.1.0-windows-x64.exe` from [Releases](../../releases): the app and the command line in one program. Python is not needed |
-| **Windows, Linux or macOS with Python 3.10+** | `reachsight-1.1.0-py3-none-any.whl` from [Releases](../../releases), then `pipx install reachsight-1.1.0-py3-none-any.whl` (or `pip install`). This adds the `reachsight` command and the `reachsight-app` window |
+| **Windows** | `ReachSight-1.1.1-windows-x64.exe` from [Releases](../../releases): the app and the command line in one program. Python is not needed |
+| **macOS** (Apple silicon) | `ReachSight-1.1.1-macos-arm64.zip`: unzip and open `ReachSight.app`. It is not signed by Apple, so the first time right-click it and choose **Open**. Python is not needed |
+| **Linux** (x64) | `ReachSight-1.1.1-linux-x64.tar.gz`: unpack and run `./ReachSight`. Python is not needed |
+| **Windows, Linux or macOS with Python 3.10+** | `reachsight-1.1.1-py3-none-any.whl` from [Releases](../../releases), then `pipx install reachsight-1.1.1-py3-none-any.whl` (or `pip install`). This adds the `reachsight` command and the `reachsight-app` window |
 
 Check a download against `SHA256SUMS.txt`: `certutil -hashfile FILE SHA256` on Windows,
 `sha256sum -c SHA256SUMS.txt` on Linux and macOS.
@@ -177,12 +179,16 @@ anything else, but treat the file with care.
 | Format | For |
 |---|---|
 | **HTML** | People. One file, opens offline, nothing in it can run |
+| **Word** (.docx) | Sharing and review: every path drawn as boxes, gate by gate, with its fix |
+| **Excel** (.xlsx) | Sorting and filtering: one sheet each for findings, path steps, managed AI, outbound |
+| **PDF** | Printing and sending, with the same path boxes |
 | **JSON** | Everything, for other tools |
-| **CSV** | Excel. Cells cannot start a formula, so a resource named `=HYPERLINK(…)` cannot run |
+| **CSV** | Any spreadsheet. Cells cannot start a formula, so a resource named `=HYPERLINK(…)` cannot run |
 | **SARIF** | Code-scanning dashboards (GitHub, Azure DevOps) |
 
 ```
 reachsight scan EXPORT --out report.html          # format from the extension
+reachsight scan EXPORT --out report.docx          # also .xlsx .pdf .csv .sarif .json
 reachsight scan EXPORT --fail-on ai               # exit code 1 if any AI asset is reachable (pipelines)
 ```
 
@@ -257,7 +263,7 @@ and a reference checker that follows one packet at a time ([how](docs/TESTING.md
 
 ## Video and landing page
 
-- A two-minute explainer, `ReachSight-explainer.mp4` (and a smaller `-phone` copy), is attached to the release.
+- A three-minute explainer, `ReachSight-explainer.mp4` (and a smaller `-phone` copy), is attached to the release.
   It is built from `video/` (script, scenes, voice) with `python video/voices.py` and `python video/build.py`.
 - `site/` is a ready-to-publish landing page (plain HTML, no scripts). Put `ReachSight-explainer.mp4` beside
   it as `reachsight-video.mp4`, then publish the folder with GitHub Pages or any static host.

@@ -2,7 +2,8 @@
 browser can record it. The recording is POSTed back to /save and written to video/out/.
 
     python video/build.py [port]
-Open http://127.0.0.1:PORT/ and run  record("reachsight-video")  in the page.
+Open http://127.0.0.1:PORT/ and run  render("ReachSight-explainer", "ReachSight-explainer-phone")  in the page:
+it draws every frame and writes finished MP4 files (1080p and 720p) to video/out/, no ffmpeg needed.
 """
 import base64
 import http.server
@@ -23,7 +24,7 @@ def data_url(path, mime):
 def build():
     shots = os.path.join(ROOT, "docs", "screenshots")
     data = {"logo": data_url(os.path.join(ROOT, "assets", "logo.png"), "image/png")}
-    for k in ("app", "gates", "managed", "outbound", "limits"):
+    for k in ("app", "managed", "outbound", "limits"):
         data[k] = data_url(os.path.join(shots, k + ".png"), "image/png")
     vdir = os.path.join(HERE, "voice")
     voice = [data_url(os.path.join(vdir, n), "audio/mpeg") for n in sorted(os.listdir(vdir)) if n.endswith(".mp3")]

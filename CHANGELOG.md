@@ -3,6 +3,23 @@
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org):
 1.0.1 fixes bugs, 1.1.0 adds features, 2.0.0 changes how something already works.
 
+## 1.1.1
+
+**New**
+- **Word, Excel and PDF reports**, from the app's Save button or `--out report.docx` / `.xlsx` / `.pdf`. Word and
+  PDF draw every path as boxes, gate by gate, with its fix; Excel has one sheet each for the findings, every
+  path step, managed AI and outbound. Made with Python's standard library only.
+- **Apps for macOS and Linux**: `ReachSight-1.1.1-macos-arm64.zip` and `ReachSight-1.1.1-linux-x64.tar.gz`,
+  next to the Windows program. Python is not needed.
+- **The path as boxes in the app.** Clicking a finding draws the whole path, gate by gate (green means the
+  gate lets the traffic through), with the fix right under it; the step-by-step text follows.
+- New explainer video: what other tools do, and what ReachSight adds. A short how-to video shows how to read
+  the app.
+
+**Fixed**
+- Prove refuses the demo, whose addresses are made up; it only tests addresses from your own export.
+- The Prove window no longer wraps its lines, and the Managed AI tab explains what it lists.
+
 ## 1.1.0
 
 **New**

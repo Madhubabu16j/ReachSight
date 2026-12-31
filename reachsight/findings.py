@@ -205,3 +205,48 @@ def text(topo, regions, warnings=()):
     if warnings:
         lines += ["", "Warnings (what could not be modelled exactly):"] + [f"  - {w}" for w in warnings]
     return "\n".join(lines)
+
+
+LIMITS = """What ReachSight can tell you
+  - Which public addresses lead to which servers, on which ports, from which sources.
+  - Every gate on the way: firewall rule, route, peering link, load balancer, port forwarding.
+  - Which reachable servers look like AI, and why. Which managed AI services accept internet traffic.
+
+What it cannot tell you
+  - Whether a program is listening on an open port (use Prove, on your own addresses only).
+  - Who can sign in: identity, keys and passwords are not checked.
+  - Anything outside the export: on-premises firewalls, CDN or DNS rules, other accounts.
+  - Inside third-party firewalls, VPNs and appliances: those paths are marked UNKNOWN, never safe.
+
+Privacy
+  - Works offline from export files. Sends nothing anywhere.
+  - Prove makes real connections, only when you tick the box.
+  - Ask uses a model on this computer (Ollama), only when you ask. No paid service, no key.
+"""
+
+
+def path_boxes(path):
+    """The path as boxes: [(title, name, badge, style)], internet first, server last, then the reply.
+    Every gate on a reachable path was passed, so each one is marked open."""
+    out, server, back = [], [], []
+    for step in path:
+        kind, _, rest = step.partition(":")
+        if kind == "public":
+            out += [("starts on", "THE INTERNET", "anyone", "net"), ("public address", rest, "OPEN ✓", "gate")]
+        elif kind == "device":
+            bits = rest.split(":")
+            if len(bits) > 2:
+                out.append(("forwarding rule", bits[2], "OPEN ✓", "gate"))
+            else:
+                out.append(("load balancer" if bits[0] == "lb" else "gateway", bits[-1].split("/")[-1], "OPEN ✓", "gate"))
+        elif kind == "filter":
+            r = rest.rsplit(":", 1)[-1]
+            fw = rest.split("#")[0].split("/")[-1].split(":")[-1]
+            out.append(("firewall rule", f"{fw} #{r}" if r.isdigit() else r.split("/")[0], "OPEN ✓", "gate"))
+        elif kind == "route":
+            out.append(("route", rest.split(":")[0].split("/")[-1].split("@")[-1], "OK ✓", "gate"))
+        elif kind == "endpoint":
+            server.append(("server", rest.split("/")[-1].split(":")[-1], "REACHED", "srv"))
+        elif kind == "return":
+            back.append(("the reply", "gets back out", "WORKS ✓", "gate"))
+    return out + server + back

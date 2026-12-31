@@ -63,6 +63,29 @@ class Detect(unittest.TestCase):
                 with open(p, encoding="utf-8") as fh:
                     self.assertIn(probe, fh.read())
 
+    def test_word_excel_pdf(self):
+        import zipfile
+        from xml.dom import minidom
+        with tempfile.TemporaryDirectory() as d:
+            for ext in ("docx", "xlsx", "pdf"):
+                p = os.path.join(d, "r." + ext)
+                self.assertEqual(quiet(["demo", "--out", p])[0], 0)
+                if ext == "pdf":
+                    with open(p, "rb") as fh:
+                        b = fh.read()
+                    self.assertTrue(b.startswith(b"%PDF-1.4") and b.rstrip().endswith(b"%%EOF"))
+                    self.assertIn(b"THE INTERNET", b)
+                    continue
+                with zipfile.ZipFile(p) as z:
+                    text = ""
+                    for n in z.namelist():
+                        if n.endswith(".xml") or n.endswith(".rels"):
+                            minidom.parseString(z.read(n))  # every part is well-formed XML
+                            text += z.read(n).decode("utf-8")
+                self.assertIn("34.2.2.2", text)
+                self.assertIn("THE INTERNET" if ext == "docx" else "aoai-chat-prod", text)
+        self.assertEqual(quiet(["demo", "--format", "pdf"])[0], 2)  # binary needs --out
+
 
 class Html(unittest.TestCase):
     def test_every_value_escaped(self):

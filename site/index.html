@@ -50,7 +50,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
     <span>Read-only</span><span>No paid AI</span><span>Windows · Linux · macOS</span></div>
 </div></div>
 
-<div class="wrap"><img class="shot" src="screenshots/app.png" alt="The ReachSight app on its demo estate: 11 public addresses checked, 8 servers reachable, 4 AI assets, 1 managed AI service open to everyone"></div>
+<div class="wrap"><img class="shot" src="screenshots/app.png" alt="The ReachSight app on its demo estate: 11 public addresses checked, 8 servers reachable, 5 AI assets, 3 managed AI services open to everyone"></div>
 
 <section id="video"><div class="wrap">
   <h2>Two minutes, everything it does</h2>
@@ -80,7 +80,7 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
       <li><b>the reply gets back out</b> through the same firewall, so the connection works</li>
     </ol>
   </div>
-  <img class="shot" src="screenshots/gates.png" alt="A finding with every gate listed in order">
+  <img class="shot" src="screenshots/gates.png" alt="One finding: the whole path from the internet to the server, drawn as boxes, gate by gate">
 </div></section>
 
 <section><div class="wrap two">
@@ -116,8 +116,10 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
   <h2>Get started</h2>
   <table>
     <tr><th>You have</th><th>Get</th></tr>
-    <tr><td>Windows</td><td><code>ReachSight-1.1.0-windows-x64.exe</code> from Releases. The app and the command line in one program; Python is not needed.</td></tr>
-    <tr><td>Windows, Linux or macOS with Python 3.10+</td><td><code>pipx install reachsight-1.1.0-py3-none-any.whl</code>, from Releases.</td></tr>
+    <tr><td>Windows</td><td><code>ReachSight-1.1.1-windows-x64.exe</code> from Releases. The app and the command line in one program; Python is not needed.</td></tr>
+    <tr><td>macOS (Apple silicon)</td><td><code>ReachSight-1.1.1-macos-arm64.zip</code>: unzip and open ReachSight.app. Not signed by Apple, so the first time right-click it and choose Open.</td></tr>
+    <tr><td>Linux (x64)</td><td><code>ReachSight-1.1.1-linux-x64.tar.gz</code>: unpack and run <code>./ReachSight</code>.</td></tr>
+    <tr><td>Windows, Linux or macOS with Python 3.10+</td><td><code>pipx install reachsight-1.1.1-py3-none-any.whl</code>, from Releases.</td></tr>
   </table>
   <pre>reachsight demo                                        # a built-in estate across AWS, Azure and Google Cloud
 reachsight export aws --out aws-export --region eu-west-1   # read-only, with your own login

@@ -1,16 +1,17 @@
-Your cloud has thousands of firewall rules, routes and load balancers.
-So which of your servers can the internet actually reach? Most tools guess from one thing: does it have a public IP address?
-That guess is wrong both ways. A server with a public address can be completely unreachable. And a database with no public address can be wide open, through a forwarding rule on a firewall two networks away.
-AI made this urgent. In January, researchers counted over a hundred and seventy-five thousand Ollama servers open to anyone on the internet.
-Model servers, notebooks and GPU machines go up fast, often outside review. Attackers took over exposed Ray clusters in the ShadowRay attacks. And managed AI services accept internet traffic unless someone turns that off.
-So I built ReachSight.
-Point it at an export from AWS, Azure or Google Cloud. It follows every path in from the internet, through every firewall rule, route, peering link and load balancer, and checks that the reply can get back out. What's left is what's really open.
-In seconds, you see every server the internet can reach, on which ports, and from where. AI assets come first.
-Every finding shows each gate on the way, in plain words. And it names the one rule to change. It proves it, by taking that rule away and checking everything again.
-Managed AI services are checked too. SageMaker notebooks, Azure OpenAI and Vertex AI endpoints are marked open, restricted, or private.
-It also looks the other way. If an AI agent is tricked by prompt injection, where could it send your data? The outbound view shows which AI servers can reach any website, and how they get out.
-And it is honest about its limits. A path through something it can't see inside is marked unknown, never safe.
-Catch it before it ships. Check a Terraform plan before you apply it. Compare two scans to see what just opened. Or export and scan in one step, with your own read-only login.
-Use it before an audit, after a cloud migration, in your pipeline to stop a deployment that exposes AI, or to find the AI servers nobody told you about.
-Two separate checkers, sharing no code, looked at over a million random networks and more than seventy million packets. They agreed on every one. And the same test caught every bug we planted on purpose.
-It's free and open source. It works offline, only reads, and never needs a paid AI service.
+Your cloud has thousands of firewall rules, routes and load balancers. So which of your servers can a stranger on the internet really reach?
+Most tools guess from one thing: does the server have a public IP address? That guess is wrong both ways.
+A server with a public address can be unreachable, because its replies leave another way. And a database with no public address can be wide open, through a forwarding rule on a firewall two networks away.
+And AI made this urgent. Researchers counted over a hundred and seventy-five thousand Ollama AI servers open to anyone on the internet.
+So I built ReachSight. It reads an export from AWS, Azure or Google Cloud, and follows every path in from the internet, gate by gate.
+Here is one real path. A request comes from the internet to a public address, through a load balancer and its forwarding rule. A firewall rule lets it in, and it reaches an AI model server. The reply gets back out, so the connection works.
+Other tools stop short. Most cloud checkers read one rule at a time, so they flag every port that looks open. The clouds' own path tools are exact, but each covers only its own cloud, and runs on the live account. ReachSight follows every path, across all three clouds, offline and free. And it adds what they don't: it spots AI, and proves the one rule to fix.
+In the app, the numbers at the top tell the story: eight servers that anyone can reach, and five of them run AI.
+Each red row is one way in: the address, the server, the port, and who can get in. Click it, and the whole path is drawn, gate by gate.
+Under the path is the fix: the one rule to change. ReachSight proves it, by taking that rule away and checking every path again.
+Managed AI services are checked too. SageMaker notebooks, Azure OpenAI and Vertex AI endpoints are marked open, restricted or private.
+It also looks the other way. If an AI is tricked by prompt injection, where could it send your data? The outbound view shows which AI servers can reach any website, and how they get out.
+And when a path goes through something it can't see inside, it says unknown, never safe.
+Catch problems before they ship. Check a Terraform plan before you apply it, or compare two scans to see what just opened.
+How do we know it's right? Two separate checkers, sharing no code, looked at the same one point two million random networks and over seventy-two million packets. They never disagreed once.
+Then we planted twelve bugs on purpose, and the tests caught all twelve. Ninety-three automated tests run on Windows, Mac and Linux on every change.
+ReachSight is free and open source. It works offline, only reads your setup, and never changes anything. Save the report as a web page, Word, Excel or PDF.

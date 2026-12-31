@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a version tag (v1.0.0) tests the code, builds the Windows program and the Python wheel, and publishes
-# a GitHub release with them and SHA256SUMS.txt. The release text is this version's section of CHANGELOG.md,
+# Pushing a version tag (v1.0.0) tests the code, builds the Windows program, the macOS app, the Linux program and
+# the Python wheel, and publishes a GitHub release with them and SHA256SUMS.txt. The release text is this version's section of CHANGELOG.md,
 # word for word. "Run workflow" builds the same files for review, without publishing.
 on:
   push:
@@ -15,7 +15,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        # ubuntu-22.04: an older Linux, so the program also runs on older systems
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
@@ -40,12 +44,15 @@ jobs:
       - name: Tests
         run: python -m unittest discover -v -s tests
 
-      - name: Build (Windows program, wheel, checksums)
+      - name: Build (this system's program; the wheel on Windows)
+        shell: bash
         run: |
           python -m pip install pyinstaller==6.11.1 build==1.2.2
           python tools/build_windows.py
+          rm dist/SHA256SUMS.txt   # one checksum file for every system is made when publishing
 
       - name: Release notes (this version's section of CHANGELOG.md)
+        if: runner.os == 'Windows'
         shell: bash
         run: |
           mkdir -p notes
@@ -54,10 +61,11 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: reachsight-release
+          name: reachsight-release-${{ matrix.os }}
           path: dist/*
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: runner.os == 'Windows'
         with:
           name: release-notes
           path: notes/release-notes.md
@@ -71,8 +79,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: reachsight-release
+          pattern: reachsight-release-*
+          merge-multiple: true
           path: dist
+
+      - name: Checksums for every file
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

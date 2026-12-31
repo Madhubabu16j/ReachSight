@@ -1,10 +1,16 @@
-"""Build the release files, the same way locally and on GitHub Actions.
+"""Build the release files, the same way locally and on GitHub Actions. Run it on the system you build for.
 
     python tools/build_windows.py
 
 Needs PyInstaller and build (pip install pyinstaller build). Output, for version X:
+  on Windows
     dist/ReachSight-X-windows-x64.exe   the app and the command line as one Windows program; no Python needed
     dist/reachsight-X-py3-none-any.whl  for Windows, Linux and macOS with Python 3.10+  (pipx install FILE)
+  on macOS
+    dist/ReachSight-X-macos-ARCH.zip    ReachSight.app (open it to get the window); the command line is
+                                        ReachSight.app/Contents/MacOS/ReachSight
+  on Linux
+    dist/ReachSight-X-linux-x64.tar.gz  one program, ReachSight: run it with no arguments for the window
     dist/SHA256SUMS.txt                 check a download with:  certutil -hashfile FILE SHA256  (Windows)
                                                                  sha256sum -c SHA256SUMS.txt     (Linux, macOS)
 """
@@ -70,23 +76,42 @@ def main():
     entry = os.path.join(BUILD, "ReachSight.py")
     with open(entry, "w", encoding="utf-8") as fh:
         fh.write(ENTRY)
-    exe = f"ReachSight-{ver}-windows-x64"
+    plat = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
+    exe = f"ReachSight-{ver}-windows-x64" if plat == "windows" else "ReachSight"
     # A console program: with no arguments it opens the window (the console closes with it when started from
     # Explorer); with arguments it is the command line. Test modules are never needed.
-    cmd = [sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm", "--clean", "--name", exe,
-           "--icon", os.path.join(ROOT, "assets", "reachsight.ico"), "--version-file", vf,
+    # On macOS: an app bundle (double-click opens the window); on Linux: one program file.
+    shape = {"windows": ["--onefile", "--icon", os.path.join(ROOT, "assets", "reachsight.ico"), "--version-file", vf],
+             "macos": ["--windowed", "--osx-bundle-identifier", "io.github.madhubabu16j.reachsight"],
+             "linux": ["--onefile"]}[plat]
+    cmd = [sys.executable, "-m", "PyInstaller", *shape, "--noconfirm", "--clean", "--name", exe,
            "--add-data", f"{os.path.join(ROOT, 'reachsight', 'logo.png')}{os.pathsep}reachsight",
            "--add-data", f"{os.path.join(ROOT, 'reachsight', 'demo')}{os.pathsep}reachsight/demo",
            "--hidden-import", "reachsight.gui", "--hidden-import", "reachsight.html", "--hidden-import", "reachsight.report",
-           "--hidden-import", "reachsight.prove", "--hidden-import", "reachsight.ask",
+           "--hidden-import", "reachsight.prove", "--hidden-import", "reachsight.ask", "--hidden-import", "reachsight.office",
            "--hidden-import", "reachsight.collect.aws", "--hidden-import", "reachsight.collect.azure",
            "--hidden-import", "reachsight.collect.gcp", "--hidden-import", "reachsight.export.aws",
            "--hidden-import", "reachsight.export.azure", "--hidden-import", "reachsight.export.gcp",
            "--exclude-module", "unittest", "--exclude-module", "pydoc", "--exclude-module", "doctest",
            "--paths", ROOT, "--distpath", DIST, "--workpath", os.path.join(BUILD, "work"), "--specpath", BUILD]
     subprocess.run(cmd + [entry], check=True, cwd=ROOT)
-    subprocess.run([sys.executable, "-m", "build", "--wheel", "--outdir", DIST, ROOT], check=True, cwd=ROOT)
-    shutil.rmtree(os.path.join(ROOT, "reachsight.egg-info"), ignore_errors=True)
+    if plat == "windows":
+        subprocess.run([sys.executable, "-m", "build", "--wheel", "--outdir", DIST, ROOT], check=True, cwd=ROOT)
+        shutil.rmtree(os.path.join(ROOT, "reachsight.egg-info"), ignore_errors=True)
+    elif plat == "macos":
+        arch = os.uname().machine
+        zipname = os.path.join(DIST, f"ReachSight-{ver}-macos-{arch}.zip")
+        # ditto keeps the bundle's links and permissions, which a plain zip would break
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", os.path.join(DIST, "ReachSight.app"), zipname], check=True)
+        shutil.rmtree(os.path.join(DIST, "ReachSight.app"))
+        shutil.rmtree(os.path.join(DIST, "ReachSight"), ignore_errors=True)
+        if os.path.isfile(os.path.join(DIST, "ReachSight")):
+            os.remove(os.path.join(DIST, "ReachSight"))
+    else:
+        import tarfile
+        with tarfile.open(os.path.join(DIST, f"ReachSight-{ver}-linux-x64.tar.gz"), "w:gz") as t:
+            t.add(os.path.join(DIST, "ReachSight"), arcname="ReachSight")
+        os.remove(os.path.join(DIST, "ReachSight"))
     names = sorted(n for n in os.listdir(DIST) if n != "SHA256SUMS.txt")
     with open(os.path.join(DIST, "SHA256SUMS.txt"), "w", newline="\n") as fh:
         for n in names:

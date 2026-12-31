@@ -10,22 +10,7 @@ BG, CARD, LINE, INK, MUTE = "#0d1218", "#141b23", "#243040", "#eef6f4", "#93a1ad
 ACC, RED, AMB, BLU = "#2ee6c5", "#ff6b6b", "#ffc35c", "#7ab8ff"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = ("Segoe UI", 10)
-LIMITS = """What ReachSight can tell you
-  - Which public addresses lead to which servers, on which ports, from which sources.
-  - Every gate on the way: firewall rule, route, peering link, load balancer, port forwarding.
-  - Which reachable servers look like AI, and why. Which managed AI services accept internet traffic.
-
-What it cannot tell you
-  - Whether a program is listening on an open port (use Prove, on your own addresses only).
-  - Who can sign in: identity, keys and passwords are not checked.
-  - Anything outside the export: on-premises firewalls, CDN or DNS rules, other accounts.
-  - Inside third-party firewalls, VPNs and appliances: those paths are marked UNKNOWN, never safe.
-
-Privacy
-  - Works offline from export files. Sends nothing anywhere.
-  - Prove makes real connections, only when you tick the box.
-  - Ask uses a model on this computer (Ollama), only when you ask. No paid service, no key.
-"""
+LIMITS = findings.LIMITS
 
 
 class App:
@@ -251,15 +236,14 @@ class App:
             messagebox.showinfo("ReachSight", "Open an export or the demo first.")
             return
         p = filedialog.asksaveasfilename(title="Save report", defaultextension=".html", initialfile="reachsight-report.html",
-                                         filetypes=[("Web page", "*.html"), ("JSON", "*.json"), ("CSV (Excel)", "*.csv"),
-                                                    ("SARIF", "*.sarif")])
+                                         filetypes=[("Web page", "*.html"), ("Word", "*.docx"), ("Excel", "*.xlsx"), ("PDF", "*.pdf"),
+                                                    ("CSV", "*.csv"), ("SARIF", "*.sarif"), ("JSON", "*.json")])
         if not p:
             return
-        from .__main__ import _fmt_from_name, report_body
+        from .__main__ import _fmt_from_name, report_body, write_report
         topo, regions, warnings, kinds = self.result
         body = report_body(_fmt_from_name(p) or "html", topo, regions, warnings, [self.label] if self.label else self.paths)
-        with open(p, "w", encoding="utf-8", newline="") as fh:
-            fh.write(body)
+        write_report(p, body)
         self.status.set(f"Saved {p}")
 
     def prove(self):
@@ -320,31 +304,7 @@ class App:
         ttk.Button(win, text="Ask", command=go, style="Accent.TButton").pack(pady=(0, 10))
 
 
-def chain(path):
-    """The path as boxes: [(title, name, badge, style)], internet first, server last, then the reply.
-    Every gate on a reachable path was passed, so each one is marked open."""
-    out, server, back = [], [], []
-    for step in path:
-        kind, _, rest = step.partition(":")
-        if kind == "public":
-            out += [("starts on", "THE INTERNET", "anyone", "net"), ("public address", rest, "OPEN ✓", "gate")]
-        elif kind == "device":
-            bits = rest.split(":")
-            if len(bits) > 2:
-                out.append(("forwarding rule", bits[2], "OPEN ✓", "gate"))
-            else:
-                out.append(("load balancer" if bits[0] == "lb" else "gateway", bits[-1].split("/")[-1], "OPEN ✓", "gate"))
-        elif kind == "filter":
-            r = rest.rsplit(":", 1)[-1]
-            fw = rest.split("#")[0].split("/")[-1].split(":")[-1]
-            out.append(("firewall rule", f"{fw} #{r}" if r.isdigit() else r.split("/")[0], "OPEN ✓", "gate"))
-        elif kind == "route":
-            out.append(("route", rest.split(":")[0].split("/")[-1].split("@")[-1], "OK ✓", "gate"))
-        elif kind == "endpoint":
-            server.append(("server", rest.split("/")[-1].split(":")[-1], "REACHED", "srv"))
-        elif kind == "return":
-            back.append(("the reply", "gets back out", "WORKS ✓", "gate"))
-    return out + server + back
+chain = findings.path_boxes
 
 
 def draw_chain(parent, boxes, width):

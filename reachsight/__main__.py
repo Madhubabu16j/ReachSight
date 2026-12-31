@@ -15,7 +15,8 @@ import sys
 
 from . import __version__, engine, findings, ir, load
 
-FORMATS = ("text", "html", "json", "csv", "sarif")
+FORMATS = ("text", "html", "json", "csv", "sarif", "docx", "xlsx", "pdf")
+BINARY = ("docx", "xlsx", "pdf")
 
 
 def report_body(fmt, topo, regions, warnings, sources=()):
@@ -24,8 +25,21 @@ def report_body(fmt, topo, regions, warnings, sources=()):
     if fmt == "html":
         from . import html
         return html.render(topo, regions, warnings, sources)
+    if fmt in BINARY:
+        from . import office
+        return office.WRITERS[fmt](topo, regions, warnings)
     from . import report
     return report.WRITERS[fmt](topo, regions, warnings)
+
+
+def write_report(path, body):
+    """Word, Excel and PDF are bytes; the others are text."""
+    if isinstance(body, bytes):
+        with open(path, "wb") as fh:
+            fh.write(body)
+    else:
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(body)
 
 
 def analyse(paths, save_model=None):
@@ -39,7 +53,8 @@ def analyse(paths, save_model=None):
 
 def _fmt_from_name(name):
     ext = name.lower().rsplit(".", 1)[-1]
-    return {"htm": "html", "html": "html", "json": "json", "csv": "csv", "sarif": "sarif"}.get(ext)
+    return {"htm": "html", "html": "html", "json": "json", "csv": "csv", "sarif": "sarif", "docx": "docx", "xlsx": "xlsx",
+            "pdf": "pdf"}.get(ext)
 
 
 def main(argv=None):
@@ -130,10 +145,12 @@ def main(argv=None):
         return 0
 
     fmt = a.format or (_fmt_from_name(a.out) if a.out else None) or "text"
+    if fmt in BINARY and not a.out:
+        print(f"reachsight: a {fmt} report needs --out FILE", file=sys.stderr)
+        return 2
     body = report_body(fmt, topo, regions, warnings, [p for p, _ in kinds] if a.cmd == "scan" else ["built-in demo"])
     if a.out:
-        with open(a.out, "w", encoding="utf-8", newline="") as fh:
-            fh.write(body)
+        write_report(a.out, body)
         print(f"wrote {a.out}")
     else:
         try:
