@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How to read ReachSight</title>
+<style>
+  :root{--bg:#0b1016;--card:#121a23;--line:#243140;--ink:#e8eef4;--mute:#8a9aab;--acc:#2ee6c8;--red:#ff6b6b;--amb:#ffc857;--grn:#5be38a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden}
+  #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;background:var(--bg);overflow:hidden}
+  .scene{position:absolute;inset:0;opacity:0;transition:opacity .6s}
+  .scene.on{opacity:1}
+  .view{position:absolute;left:0;top:0;width:1920px;height:900px;overflow:hidden}
+  .cam{position:absolute;left:0;top:0;width:1400px;height:860px;transform-origin:0 0;transition:transform 1.8s cubic-bezier(.45,0,.2,1)}
+  .cam img{display:block;width:1400px;height:860px;border-radius:6px}
+  .mark{position:absolute;border:4px solid var(--amb);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 24px var(--amb);opacity:0;transition:opacity .5s}
+  .mark.on{opacity:1}
+  .mark b{position:absolute;left:-4px;bottom:100%;margin-bottom:6px;background:var(--amb);color:#111;font-size:15px;padding:3px 10px;border-radius:6px;white-space:nowrap}
+  #sub{position:absolute;left:0;right:0;bottom:0;height:180px;display:flex;align-items:center;justify-content:center;padding:0 120px;
+       background:linear-gradient(#0000,#000c 30%);color:#fff;font-size:34px;line-height:1.3;text-align:center}
+  #bar{position:absolute;left:0;bottom:0;height:6px;background:var(--acc);width:0}
+  #step{position:absolute;right:36px;top:28px;color:var(--mute);font-size:22px;z-index:5}
+  /* path diagram */
+  .dia{position:absolute;inset:0 0 180px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px}
+  .dia h2{margin:0;color:var(--ink);font-size:56px;font-weight:600}
+  .row{display:flex;align-items:center;gap:0}
+  .box{width:262px;min-height:220px;border:3px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);
+       display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;opacity:0;transform:translateY(20px);
+       transition:all .5s}
+  .box.on{opacity:1;transform:none}
+  .box .ic{font-size:64px}
+  .box .t{font-size:22px;color:var(--mute);margin-top:6px}
+  .box .n{font-size:29px;font-weight:600;margin-top:2px}
+  .box .ok{margin-top:10px;font-size:24px;color:var(--grn);font-weight:700;opacity:0;transition:opacity .4s}
+  .box.pass .ok{opacity:1}
+  .box.pass{border-color:var(--grn)}
+  .box.srv{border-color:var(--red)}
+  .box.lock{border-color:var(--red);background:#2a1418}
+  .box.lock .ok{color:var(--red)}
+  .box.dim{opacity:.25}
+  .arr{width:52px;text-align:center;color:var(--mute);font-size:44px;opacity:0;transition:opacity .4s}
+  .arr.on{opacity:1}
+  .arr.dim{opacity:.15}
+  .back{color:var(--grn);font-size:32px;opacity:0;transition:opacity .5s}
+  .back.on{opacity:1}
+  .verdict{font-size:48px;font-weight:700;opacity:0;transition:opacity .6s}
+  .verdict.on{opacity:1}
+  .fixtext{max-width:1500px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:20px 30px;color:var(--ink);font-size:27px;
+           font-family:Consolas,monospace;opacity:0;transition:opacity .6s}
+  .fixtext.on{opacity:1}
+  .fixtext span{color:var(--acc);font-family:"Segoe UI",sans-serif;font-weight:700;display:block;margin-bottom:6px}
+  /* title + end cards */
+  .card{position:absolute;inset:0 0 180px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);text-align:center}
+  .card h1{font-size:76px;margin:0 0 18px}
+  .card p{font-size:34px;color:var(--mute);margin:0}
+  .steps{display:flex;gap:28px;margin-top:40px}
+  .stp{width:380px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:26px;text-align:left;opacity:0;transform:translateY(20px);transition:all .5s}
+  .stp.on{opacity:1;transform:none}
+  .stp i{font-style:normal;color:var(--acc);font-size:46px;font-weight:700}
+  .stp div{font-size:27px;margin-top:8px}
+  .stp small{display:block;color:var(--mute);font-size:20px;margin-top:8px}
+  #play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000a;z-index:9;cursor:pointer;color:#fff}
+  #play div{width:180px;height:180px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:80px;color:#002;padding-left:14px}
+  #play p{font-size:34px;margin-top:26px}
+  #ctl{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:8px}
+  #ctl button{background:#222c;color:#fff;border:1px solid #555;border-radius:8px;font-size:16px;padding:8px 14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="step"></div>
+  <div id="scenes"></div>
+  <div id="sub"></div>
+  <div id="bar"></div>
+  <div id="play"><div>▶</div><p>How to read ReachSight · about 1½ minutes</p></div>
+</div>
+<div id="ctl"><button id="prev">◀ Back</button><button id="pause">❚❚ Pause</button><button id="next">Next ▶</button></div>
+<script>
+// All rectangles are [x, y, width, height] in the 1400×860 app screenshot.
+const FULL = [0, 0, 1400, 860];
+const SCENES = [
+  {img: "tut_main.png", title: true, cam: [[0, FULL]]},
+  {img: "tut_main.png", cam: [[0, FULL], [0.12, [14, 96, 840, 150]]],
+   marks: [[0.2, [22, 111, 311, 120], "addresses checked"], [0.42, [341, 111, 240, 120], "servers a stranger can reach"],
+           [0.68, [589, 111, 254, 120], "of those, running AI"]]},
+  {img: "tut_main.png", cam: [[0, FULL], [0.06, [20, 290, 900, 250]], [0.58, [700, 290, 690, 250]]],
+   marks: [[0.12, [22, 358, 1356, 28], "one server anyone can reach"], [0.3, [445, 300, 150, 224], "public address"],
+           [0.44, [636, 300, 210, 224], "the server"], [0.64, [940, 300, 140, 224], "port (door number)"],
+           [0.8, [1112, 300, 268, 224], "who can get in"]]},
+  {img: "tut_main.png", cam: [[0, [20, 290, 900, 250]], [0.25, [14, 540, 1372, 130]], [0.82, [14, 680, 1372, 90]]],
+   marks: [[0.05, [22, 358, 1356, 28], "1. click a row"], [0.3, [26, 552, 1346, 92], "2. read this sentence"],
+           [0.85, [26, 688, 1346, 70], "3. the whole path"]]},
+  {diagram: "path"},
+  {diagram: "fix"},
+  {img: "tut_managed.png", cam: [[0, [14, 290, 1372, 90]], [0.4, [14, 380, 760, 110]]],
+   marks: [[0.08, [24, 304, 1350, 58], "what this tab is"], [0.5, [30, 393, 92, 28], "OPEN = anyone can call it"]]},
+  {img: "tut_outbound.png", cam: [[0, [14, 296, 1372, 60]], [0.45, [14, 360, 760, 120]]],
+   marks: [[0.08, [24, 307, 1350, 30], "where your AI can send data"], [0.5, [30, 366, 132, 26], "ANYWHERE = no limit"]]},
+  {end: true},
+];
+const TEXT = [
+  "This is ReachSight. It answers one question: can a stranger on the internet reach your servers, and your AI? Here is how to read it.",
+  "Start with the numbers at the top. Eleven public addresses were checked. Eight servers can really be reached from the internet. Five of them run AI.",
+  "Each red row is one server that a stranger can reach. Read it from left to right: the public address, the server it reaches, the port, and who can get in. Here: anyone on the internet.",
+  "Click a row. Below it, one sentence tells you the problem: anyone on the internet can open port 11434 on nic-ollama, an AI model server.",
+  "Then comes the whole path. The request starts on the internet, arrives at the public address, goes through the load balancer and its forwarding rule, and reaches the server. The firewall rule AllowOllama lets it through, and the reply gets back out. Every gate is open, so the stranger gets in.",
+  "Scroll down for the fix. Change this one rule, AllowOllama. ReachSight has already checked that this single change closes the path.",
+  "The Managed AI tab lists AI services that the cloud runs for you. OPEN, in red, means anyone on the internet can call it.",
+  "The Outbound tab shows where your AI can send data out, in case someone tricks it.",
+  "To check your own cloud: export it with one read-only command, click Open export, and read the red rows. Fix the rules it names, then scan again.",
+];
+const GATES = [
+  ["🌐", "starts on", "THE INTERNET", "anyone"],
+  ["📍", "public address", "52.5.5.5", "OPEN ✓"],
+  ["⚖️", "load balancer", "lb-ollama", "OPEN ✓"],
+  ["↪️", "forwarding rule", "ollama → 11434", "OPEN ✓"],
+  ["🧱", "firewall rule", "AllowOllama", "OPEN ✓"],
+  ["🤖", "AI server", "nic-ollama", "REACHED"],
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const host = $("#scenes");
+const els = SCENES.map((s, i) => {
+  const d = document.createElement("div");
+  d.className = "scene";
+  if (s.img) {
+    d.innerHTML = `<div class="view"><div class="cam"><img src="${s.img}">` +
+      (s.marks || []).map(m => `<div class="mark" style="left:${m[1][0]}px;top:${m[1][1]}px;width:${m[1][2]}px;height:${m[1][3]}px"><b>${m[2]}</b></div>`).join("") +
+      `</div></div>`;
+    if (s.title) d.innerHTML += `<div class="card" style="background:#0b1016d9"><h1>How to read ReachSight</h1><p>Can a stranger on the internet reach your servers, and your AI?</p></div>`;
+  } else if (s.diagram) {
+    const fix = s.diagram === "fix";
+    d.innerHTML = `<div class="dia"><h2>${fix ? "The fix: change one rule" : "The whole path, gate by gate"}</h2><div class="row">` +
+      GATES.map((g, k) => (k ? `<div class="arr">➜</div>` : "") +
+        `<div class="box${k === 5 ? " srv" : ""}"><div class="ic">${g[0]}</div><div class="t">${g[1]}</div><div class="n">${g[2]}</div><div class="ok">${g[3]}</div></div>`).join("") +
+      `</div><div class="back">↩ the reply gets back out ✓ — the connection works</div>` +
+      (fix ? `<div class="fixtext"><span>Fix (shown in the app, under the path)</span>Change rule AllowOllama in nsg-ollama (it lets anyone in on 11434). Remove it, or narrow its source to the addresses that really need it.</div>`
+           : "") +
+      `<div class="verdict" style="color:${fix ? "var(--grn)" : "var(--red)"}">${fix ? "Path closed ✓ — ReachSight checked this one change is enough" : "Every gate is open → a stranger gets in"}</div></div>`;
+  } else if (s.end) {
+    d.innerHTML = `<div class="card"><h1>Check your own cloud</h1><p>AWS · Azure · Google Cloud</p><div class="steps">` +
+      [["Export", "one read-only command", "reads your setup, changes nothing"], ["Open export…", "pick that folder", "in the ReachSight app"],
+       ["Read the red rows", "click one for the path", "each red row = a way in"], ["Fix and scan again", "change the rule it names", "the row disappears"]]
+        .map((x, k) => `<div class="stp"><i>${k + 1}</i><div>${x[0]}</div><small>${x[1]}<br>${x[2]}</small></div>`).join("") + `</div></div>`;
+  }
+  host.appendChild(d);
+  return d;
+});
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const st = $("#stage");
+  st.style.transform = `translate(-50%,-50%) scale(${s})`;
+  st.style.transformOrigin = "center";
+}
+addEventListener("resize", fit); fit();
+
+function camTo(cam, r) {
+  const s = Math.min(1920 / r[2], 900 / r[3]) * 0.94;
+  const tx = 960 - (r[0] + r[2] / 2) * s, ty = 450 - (r[1] + r[3] / 2) * s;
+  cam.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+}
+
+const audio = new Audio();
+let cur = -1, timers = [], paused = false, t0 = 0, dur = 1, raf;
+function clear() { timers.forEach(clearTimeout); timers = []; }
+function at(frac, fn) { timers.push(setTimeout(fn, frac * dur * 1000)); }
+
+function show(i) {
+  clear();
+  if (i < 0) i = 0;
+  if (i >= SCENES.length) { $("#play").style.display = "flex"; $("#play p").textContent = "Watch again"; cur = -1; return; }
+  cur = i;
+  const s = SCENES[i], el = els[i];
+  els.forEach((e, k) => e.classList.toggle("on", k === i));
+  $("#sub").textContent = TEXT[i];
+  $("#step").textContent = `${i + 1} / ${SCENES.length}`;
+  el.querySelectorAll(".on").forEach(x => x.classList.remove("on"));
+  el.querySelectorAll(".pass,.lock,.dim").forEach(x => x.classList.remove("pass", "lock", "dim"));
+  audio.src = `voice/${String(i).padStart(2, "0")}.mp3`;
+  audio.onloadedmetadata = () => {
+    dur = audio.duration + 0.8;
+    t0 = performance.now();
+    run(s, el);
+    if (!paused) audio.play();
+  };
+  audio.onended = () => timers.push(setTimeout(() => show(cur + 1), 800));
+}
+
+function run(s, el) {
+  const cam = $(".cam", el);
+  if (cam) {
+    cam.style.transition = "none"; camTo(cam, s.cam[0][1]); void cam.offsetWidth; cam.style.transition = "";
+    s.cam.slice(1).forEach(c => at(c[0], () => camTo(cam, c[1])));
+    const marks = el.querySelectorAll(".mark");
+    (s.marks || []).forEach((m, k) => at(m[0], () => { marks.forEach(x => x.classList.remove("on")); marks[k].classList.add("on"); }));
+  }
+  if (s.diagram) {
+    const boxes = el.querySelectorAll(".box"), arrs = el.querySelectorAll(".arr");
+    const fix = s.diagram === "fix";
+    const n = boxes.length;
+    boxes.forEach((b, k) => at(fix ? 0.02 : 0.06 + k * 0.1, () => { b.classList.add("on"); if (!fix || k !== 4) b.classList.add("pass"); }));
+    arrs.forEach((a, k) => at(fix ? 0.02 : 0.11 + k * 0.1, () => a.classList.add("on")));
+    if (!fix) {
+      at(0.7, () => $(".back", el).classList.add("on"));
+      at(0.82, () => $(".verdict", el).classList.add("on"));
+    } else {
+      at(0.02, () => $(".back", el).classList.add("on"));
+      at(0.25, () => {
+        const g = boxes[4]; g.classList.remove("pass"); g.classList.add("lock", "pass");
+        $(".ok", g).textContent = "🔒 CHANGED";
+        boxes[5].classList.add("dim"); arrs[4].classList.add("dim"); $(".back", el).classList.remove("on");
+        $(".n", boxes[5]).textContent = "nic-ollama";
+        $(".ok", boxes[5]).textContent = "not reached";
+      });
+      at(0.45, () => $(".fixtext", el).classList.add("on"));
+      at(0.7, () => $(".verdict", el).classList.add("on"));
+    }
+  }
+  if (s.end) el.querySelectorAll(".stp").forEach((x, k) => at(0.08 + k * 0.17, () => x.classList.add("on")));
+}
+
+function tick() {
+  if (cur >= 0 && !audio.paused) {
+    const total = SCENES.length;
+    $("#bar").style.width = ((cur + Math.min(1, audio.currentTime / (audio.duration || 1))) / total * 100) + "%";
+  }
+  raf = requestAnimationFrame(tick);
+}
+tick();
+
+$("#play").onclick = () => { $("#play").style.display = "none"; paused = false; $("#pause").textContent = "❚❚ Pause"; show(0); };
+$("#next").onclick = () => show(cur + 1);
+$("#prev").onclick = () => show(cur - 1);
+$("#pause").onclick = () => {
+  paused = !paused;
+  $("#pause").textContent = paused ? "▶ Play" : "❚❚ Pause";
+  if (paused) audio.pause(); else audio.play();
+};
+window.HOWTO = {show, SCENES};
+</script>
+</body>
+</html>

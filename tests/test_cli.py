@@ -142,7 +142,10 @@ class Window(unittest.TestCase):
         self.assertEqual(len(app.tree.get_children()), 8)
         self.assertEqual([v.get() for v in app.tile_vars], ["11", "8", "5", "3", "0"])
         app.show()
-        self.assertIn("How they get in, step by step", app.detail.get("1.0", "end"))
+        self.assertIn("The whole path, gate by gate", app.detail.get("1.0", "end"))
+        self.assertIn("step by step", app.detail.get("1.0", "end"))
+        boxes = gui.chain(app.rows[app.tree.selection()[0]].path)
+        self.assertEqual((boxes[0][1], boxes[-2][3], boxes[-1][0]), ("THE INTERNET", "srv", "the reply"))
         root.destroy()
 
 

@@ -130,7 +130,9 @@ class App:
         t.configure(state="normal")
         t.delete("1.0", "end")
         for p in parts:
-            if isinstance(p, tuple):
+            if isinstance(p, tk.Widget):  # a drawing inside the text, such as the path boxes
+                t.window_create("end", window=p, padx=12, pady=4)
+            elif isinstance(p, tuple):
                 t.insert("end", p[0], p[1])
             else:
                 t.insert("end", p)
@@ -233,10 +235,15 @@ class App:
                  "Every gate below lets it through, and the reply gets back out.\n"]
         if f.ai:
             parts.append((f"Why AI ({f.ai_strength} signal): {'; '.join(f.ai_reasons)}\n", "m"))
-        parts.append(("\nHow they get in, step by step:\n", "h"))
-        parts += [f"  {i + 1:>2}. {findings.describe(p)}\n" for i, p in enumerate(f.path)]
+        parts.append(("\nThe whole path, gate by gate (green = this gate lets it through):\n", "h"))
+        if getattr(self, "_cv", None):
+            self._cv.destroy()
+        self._cv = draw_chain(self.detail, chain(f.path), self.detail.winfo_width() - 40)
+        parts += [self._cv, "\n"]
         if getattr(f, "fix", None):
             parts += [("\nFix (checked: this one change closes the path)\n", "h"), findings.fix_text(f.fix) + "\n"]
+        parts.append(("\nThe same path in words, step by step:\n", "h"))
+        parts += [(f"  {i + 1:>2}. {findings.describe(p)}\n", "m") for i, p in enumerate(f.path)]
         self.put(self.detail, *parts)
 
     def save(self):
@@ -311,6 +318,55 @@ class App:
                 self.root.after(0, lambda: (t.delete("1.0", "end"), t.insert("end", msg)))
             threading.Thread(target=work, daemon=True).start()
         ttk.Button(win, text="Ask", command=go, style="Accent.TButton").pack(pady=(0, 10))
+
+
+def chain(path):
+    """The path as boxes: [(title, name, badge, style)], internet first, server last, then the reply.
+    Every gate on a reachable path was passed, so each one is marked open."""
+    out, server, back = [], [], []
+    for step in path:
+        kind, _, rest = step.partition(":")
+        if kind == "public":
+            out += [("starts on", "THE INTERNET", "anyone", "net"), ("public address", rest, "OPEN ✓", "gate")]
+        elif kind == "device":
+            bits = rest.split(":")
+            if len(bits) > 2:
+                out.append(("forwarding rule", bits[2], "OPEN ✓", "gate"))
+            else:
+                out.append(("load balancer" if bits[0] == "lb" else "gateway", bits[-1].split("/")[-1], "OPEN ✓", "gate"))
+        elif kind == "filter":
+            r = rest.rsplit(":", 1)[-1]
+            fw = rest.split("#")[0].split("/")[-1].split(":")[-1]
+            out.append(("firewall rule", f"{fw} #{r}" if r.isdigit() else r.split("/")[0], "OPEN ✓", "gate"))
+        elif kind == "route":
+            out.append(("route", rest.split(":")[0].split("/")[-1].split("@")[-1], "OK ✓", "gate"))
+        elif kind == "endpoint":
+            server.append(("server", rest.split("/")[-1].split(":")[-1], "REACHED", "srv"))
+        elif kind == "return":
+            back.append(("the reply", "gets back out", "WORKS ✓", "gate"))
+    return out + server + back
+
+
+def draw_chain(parent, boxes, width):
+    """Draw the boxes left to right, wrapping onto more rows when the pane is narrow."""
+    bw, bh, gap, pad = 150, 84, 34, 8
+    per = max(2, (max(width, 400) - 2 * pad + gap) // (bw + gap))
+    rows = (len(boxes) + per - 1) // per
+    cv = tk.Canvas(parent, bg=CARD, highlightthickness=0, width=min(len(boxes), per) * (bw + gap) - gap + 2 * pad + 20,
+                   height=rows * (bh + 18) + pad)
+    edge = {"net": INK, "gate": "#4fd18b", "srv": RED}
+    for i, (title, name, badge, style) in enumerate(boxes):
+        r, c = divmod(i, per)
+        x, y = pad + 20 + c * (bw + gap), pad + r * (bh + 18)
+        if c == 0 and i:
+            cv.create_text(x - 12, y + bh / 2, text="→", fill=MUTE, font=(FONT[0], 13))
+        cv.create_rectangle(x, y, x + bw, y + bh, outline=edge[style], width=2, fill=BG)
+        cv.create_text(x + bw / 2, y + 16, text=title, fill=MUTE, font=(FONT[0], 8))
+        cv.create_text(x + bw / 2, y + 38, text=name if len(name) <= 20 else name[:19] + "…", fill=INK, font=(FONT[0], 10, "bold"))
+        cv.create_text(x + bw / 2, y + 64, text=badge, fill=edge[style] if style != "net" else MUTE, font=(FONT[0], 9, "bold"))
+        if c < per - 1 and i < len(boxes) - 1:
+            cv.create_text(x + bw + gap / 2, y + bh / 2, text="→", fill=MUTE, font=(FONT[0], 13))
+    return cv
 
 
 def dpi_aware():

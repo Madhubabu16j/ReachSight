@@ -1,0 +1,9 @@
+This is ReachSight. It answers one question: can a stranger on the internet reach your servers, and your AI? Here is how to read it.
+Start with the numbers at the top. Eleven public addresses were checked. Eight servers can really be reached from the internet. Five of them run AI.
+Each red row is one server that a stranger can reach. Read it from left to right: the public address, the server it reaches, the port, and who can get in. Here: anyone on the internet.
+Click a row. Below it, one sentence tells you the problem: anyone on the internet can open port 11434 on nic-ollama, an AI model server.
+Then comes the whole path. The request starts on the internet, arrives at the public address, goes through the load balancer and its forwarding rule, and reaches the server. The firewall rule AllowOllama lets it through, and the reply gets back out. Every gate is open, so the stranger gets in.
+Scroll down for the fix. Change this one rule, AllowOllama. ReachSight has already checked that this single change closes the path.
+The Managed AI tab lists AI services that the cloud runs for you. OPEN, in red, means anyone on the internet can call it.
+The Outbound tab shows where your AI can send data out, in case someone tricks it.
+To check your own cloud: export it with one read-only command, click Open export, and read the red rows. Fix the rules it names, then scan again.

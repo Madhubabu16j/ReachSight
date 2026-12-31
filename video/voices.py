@@ -12,18 +12,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VOICE = "en-US-AndrewNeural"
 
 
-async def main(lib):
+async def main(lib, folder=HERE, rate="+4%"):
     sys.path.insert(0, lib)
     import edge_tts
-    out = os.path.join(HERE, "voice")
+    out = os.path.join(folder, "voice")
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(HERE, "script.txt"), encoding="utf-8") as fh:
+    with open(os.path.join(folder, "script.txt"), encoding="utf-8") as fh:
         lines = [ln.strip() for ln in fh if ln.strip()]
     for i, line in enumerate(lines):
         p = os.path.join(out, f"{i:02}.mp3")
-        await edge_tts.Communicate(line, VOICE, rate="+4%").save(p)
+        await edge_tts.Communicate(line, VOICE, rate=rate).save(p)
         print(f"{p}  {os.path.getsize(p):,} bytes  {line[:60]}")
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1]))
+    # optional: a folder with its own script.txt (video/howto), and a speaking rate
+    asyncio.run(main(*sys.argv[1:4]))
