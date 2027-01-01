@@ -9,9 +9,11 @@ In the app, the numbers at the top tell the story: eight servers that anyone can
 Each red row is one way in: the address, the server, the port, and who can get in. Click it, and the whole path is drawn, gate by gate.
 Under the path is the fix: the one rule to change. ReachSight proves it, by taking that rule away and checking every path again.
 Managed AI services are checked too. SageMaker notebooks, Azure OpenAI and Vertex AI endpoints are marked open, restricted or private.
+So are storage, databases, Key Vault and apps. Each one's own network setting decides who can reach it, and open data services come first.
 It also looks the other way. If an AI is tricked by prompt injection, where could it send your data? The outbound view shows which AI servers can reach any website, and how they get out.
-And when a path goes through something it can't see inside, it says unknown, never safe.
+And when a path goes through something it can't see inside, it says so: can't tell, never safe.
 Catch problems before they ship. Check a Terraform plan before you apply it, or compare two scans to see what just opened.
 How do we know it's right? Two separate checkers, sharing no code, looked at the same one point two million random networks and over seventy-two million packets. They never disagreed once.
-Then we planted twelve bugs on purpose, and the tests caught all twelve. Ninety-three automated tests run on Windows, Mac and Linux on every change.
+Then we planted twelve bugs on purpose, and the tests caught all twelve. A hundred and twenty-five automated tests run on Windows, Mac and Linux on every change.
+Start in three ways: connect with the login you already have, open an export from your cloud's browser shell, or try the demo. Help explains every word.
 ReachSight is free and open source. It works offline, only reads your setup, and never changes anything. Save the report as a web page, Word, Excel or PDF.

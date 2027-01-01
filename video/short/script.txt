@@ -5,8 +5,9 @@ Internet, public address, load balancer, firewall rule, server. And the reply ge
 Other tools check one rule at a time, or one cloud at a time on the live account. ReachSight checks the whole path across all three clouds, spots AI, and proves the one rule to fix.
 In the app, click a row, and the whole path is drawn, gate by gate.
 Under it is the fix: the one rule to change, proven by checking every path again.
-AI gets extra care: managed services like Azure OpenAI, SageMaker and Vertex AI, and where an AI could send your data if it's tricked.
+AI gets extra care: managed services like Azure OpenAI, SageMaker and Vertex AI, and where an AI could send your data if it's tricked. Storage, databases and apps are checked too.
 Catch it before it ships. Check a Terraform plan before you apply it, or compare two scans to see what just opened.
 Is it right? Two independent checkers compared one point two million random networks and seventy-two million packets. Zero disagreements.
-We planted twelve bugs on purpose, and the tests caught all twelve. Ninety-four tests run on Windows, Mac and Linux on every change.
+We planted twelve bugs on purpose, and the tests caught all twelve. A hundred and twenty-five tests run on Windows, Mac and Linux on every change.
+Connect with the login you already have, or open an export, and Help explains every result.
 Other clouds plug in through one open network format. ReachSight is free, open source and read-only, and your data never leaves your machine.

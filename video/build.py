@@ -23,9 +23,9 @@ def data_url(path, mime):
 
 
 def build(short=False):
-    shots = os.path.join(ROOT, "docs", "screenshots")
+    shots = os.path.join(HERE, "shots")   # the demo without its note, taken for the video (same 1400x860 window)
     data = {"logo": data_url(os.path.join(ROOT, "assets", "logo.png"), "image/png")}
-    for k in ("app", "managed", "outbound", "limits"):
+    for k in ("app", "managed", "outbound", "services", "limits"):
         data[k] = data_url(os.path.join(shots, k + ".png"), "image/png")
     vdir = os.path.join(HERE, "short", "voice") if short else os.path.join(HERE, "voice")
     voice = [data_url(os.path.join(vdir, n), "audio/mpeg") for n in sorted(os.listdir(vdir)) if n.endswith(".mp3")]
