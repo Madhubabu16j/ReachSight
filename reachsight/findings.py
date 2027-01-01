@@ -6,6 +6,8 @@ from . import boxes as bx
 from .boxes import EMPTY, Boxes
 from .engine import ALL_PORTS, INTERNET
 
+INTERNET_MERGED = {fam: bx.merge(v) for fam, v in INTERNET.items()}
+
 
 def port_text(intervals):
     parts = [f"{a}" if a == b else f"{a}-{b}" for a, b in intervals]
@@ -75,7 +77,7 @@ def describe(step):
 def _opens_to_anyone(r):
     if r.action != "allow" or getattr(r, "builtin", False):
         return False
-    return any(not bx.subtract(bx.merge(INTERNET[fam]), bx.merge(r.src)) for fam in (4, 6))
+    return any(bx.covers(r.src, INTERNET_MERGED[fam]) for fam in (4, 6))   # rule sources are merged when loaded
 
 
 def naive(topo):
@@ -100,7 +102,18 @@ def summary(topo, regions, fs=None):
     return NS(servers=len(topo.endpoints), public=len(topo.public), reachable=len(reach),
               looks_open_blocked=len(servers - reach), naive_warnings=len(rules),
               ai_reachable=len({f.target for f in fs if f.status != "blocked" and f.ai}),
-              managed_open=sum(1 for m in getattr(topo, "managed", []) if m.get("public") == "open"))
+              managed_open=sum(1 for m in ai_managed(topo) if m.get("public") == "open"),
+              paas_open=sum(1 for m in paas(topo) if m.get("public") == "open"))
+
+
+def ai_managed(topo):
+    """Managed AI services (the managed list also holds platform services, marked ai False)."""
+    return [m for m in getattr(topo, "managed", []) if m.get("ai", True)]
+
+
+def paas(topo):
+    """Platform services: storage, apps, databases, Key Vault, messaging, registries."""
+    return [m for m in getattr(topo, "managed", []) if not m.get("ai", True)]
 
 
 def summary_text(sm):
@@ -178,11 +191,13 @@ def text(topo, regions, warnings=()):
         lines.append("    path: " + "  >  ".join(f.path))
         if getattr(f, "fix", None):
             lines.append("    fix: " + fix_text(f.fix))
-    managed = getattr(topo, "managed", [])
-    if managed:
-        order = {"open": 0, "restricted": 1, "private": 2}
-        lines += ["", f"Managed AI services ({sum(m.get('public') == 'open' for m in managed)} open to the internet):"]
-        for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 3), m["name"])):
+    order = {"open": 0, "unknown": 1, "restricted": 2, "private": 3}
+    for title, managed in (("Managed AI services", ai_managed(topo)),
+                           ("Cloud services: storage, apps, databases, Key Vault", paas(topo))):
+        if not managed:
+            continue
+        lines += ["", f"{title} ({sum(m.get('public') == 'open' for m in managed)} open to the internet):"]
+        for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 4), m["name"])):
             lines.append(f"[{str(m.get('public')).upper()}] {m['name']} ({m.get('service')}) - reachable from: {m.get('from')}")
             if m.get("reasons"):
                 lines.append("    " + "; ".join(m["reasons"]))
@@ -202,6 +217,10 @@ def text(topo, regions, warnings=()):
     if others:
         lines += ["", f"{len(others)} other servers can reach any website: " + ", ".join(others[:12])
                   + (" ..." if len(others) > 12 else "")]
+    skipped = sorted({x.name for x in eg if x.word == "skipped"})
+    if skipped:
+        lines += ["", f"{len(skipped)} other servers: outbound not checked (stopped after {egress.LIMIT}s; AI workloads "
+                  "were all checked). Run again with --full-outbound to check every server."]
     if warnings:
         lines += ["", "Warnings (what could not be modelled exactly):"] + [f"  - {w}" for w in warnings]
     return "\n".join(lines)

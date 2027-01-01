@@ -51,7 +51,7 @@ def _without(topo, c):
 
 def _src_text(intervals):
     from .engine import INTERNET
-    if not intervals or any(not bx.subtract(bx.merge(INTERNET[f]), bx.merge(intervals)) for f in (4, 6)):
+    if not intervals or any(bx.covers(bx.merge(intervals), bx.merge(INTERNET[f])) for f in (4, 6)):
         return "anyone"
     cidrs = bx.to_cidrs(intervals)
     if bx.merge(intervals) == bx.merge(bx.cidrs(["0.0.0.0/0"])):
@@ -103,7 +103,7 @@ def compute(topo, regions, budget=TIME_BUDGET):
     for key in base:
         opts = [c for c, shut in closed.items() if key in shut]
         if not opts:
-            parts = sorted({c for c in closed if key in where[c]}, key=lambda c: -where[c][key])
+            parts = sorted({c for c in closed if key in where[c]}, key=lambda c: (-where[c][key], str(c)))
             if parts:
                 names = "; ".join(f"{rid} in {_holder_name(topo, k, o)}" for k, o, rid in parts[:6])
                 out[key] = NS(kind="several", owner=None, rule=None, also=0,

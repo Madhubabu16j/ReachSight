@@ -3,6 +3,45 @@
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org):
 1.0.1 fixes bugs, 1.1.0 adds features, 2.0.0 changes how something already works.
 
+## 1.2.0
+
+**New**
+- **Cloud services (Azure).** Storage accounts, web and function apps, SQL, Cosmos DB, PostgreSQL, MySQL,
+  Key Vault, Service Bus, Event Hubs and container registries are marked open, restricted, private or
+  unknown from their own network settings. SQL servers with "Allow Azure services" on are called out (any
+  Azure resource, including other customers', can connect). Shown in a new "Cloud services" tab with a
+  filter, and in every report (HTML, JSON `cloud_services`, CSV, SARIF rule PL006).
+- **Connect.** Read AWS, Azure or Google Cloud from the app, with the command-line login you already have.
+  The window says what it will read, shows progress line by line, and opens the result. Nothing is typed in
+  and nothing is changed in the cloud.
+- **No command line? Use the browser shell.** Help explains how to run the read-only export in Azure Cloud
+  Shell, AWS CloudShell or Google Cloud Shell and download it as one zip. Open… and `scan` now take that zip.
+- **Help** inside the app: the three ways to start, what each cloud needs, and what every result means.
+- **Plainer words.** Tabs are "Open to the internet", "Outbound (AI)", "Managed AI", "Cloud services",
+  "Can't tell" and "What it can't see". The demo explains itself in a note above the tabs.
+- **"Fix these first"** at the top of the HTML report: AI servers, managed AI and data services that are
+  open, in that order.
+- Light and dark theme, and the Save button asks which format (Excel, Word, PDF, web page, CSV, JSON).
+- `--full-outbound` checks every server's outbound access with no time limit (see Fixed).
+
+**Fixed**
+- **Large estates are fast.** The outbound check could run for more than 15 minutes on a few thousand
+  servers; it now takes seconds (675 servers: 3 to 5 seconds). AI servers are always checked first; any
+  other server that would take over 30 seconds, or anything past 2 minutes in total, is marked "not
+  checked", never safe.
+- A network security group with its own rule named like one of Azure's default rules (for example
+  `DenyAllInBound`) no longer stops the whole report.
+- The Azure export runs at most 10 reads at once, shows progress per resource type, and clears old files
+  when it writes into the same folder again, so two reads never mix.
+- Cloud tool errors are explained in plain words: a proxy or antivirus checking secure connections, not
+  signed in, or no permission. Connect never says "Done" when nothing was read.
+- The app fits the screen, long lists scroll, and servers with the same outbound answer are grouped, so 200
+  AI servers stay one screen instead of hundreds of lines.
+- The Windows program is smaller: 9 MB instead of 11 MB (unused parts of Python are left out).
+
+Tested against a real hub-and-spoke Azure estate (hubs in other subscriptions, PaaS services): thousands of
+servers analysed in seconds.
+
 ## 1.1.1
 
 **New**

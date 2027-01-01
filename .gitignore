@@ -11,3 +11,6 @@ video/voice/
 video/short/voice/
 video/out/
 site/*.mp4
+reachsight-data/
+.claude/
+sample-reports/

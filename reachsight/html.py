@@ -53,13 +53,45 @@ def chain(path):
     return "<div class='chain'>" + "<span class='a'>→</span>".join(parts) + "</div>"
 
 
+RISKY = ("Storage account", "SQL server", "Cosmos DB", "PostgreSQL", "MySQL", "Key Vault", "Container registry")
+
+
+def fix_first(reach, ai_reach, open_managed, open_services):
+    """A short plain list at the top: what to look at first, most worrying first. The sections below have detail."""
+    items = []
+    ai_names = sorted({getattr(f, "target_name", None) or f.target for f in ai_reach})
+    if ai_names:
+        items.append(f"<b>{len(ai_names)} AI server(s) anyone on the internet can reach</b>: " + e(", ".join(ai_names[:8])))
+    if open_managed:
+        items.append(f"<b>{len(open_managed)} managed AI service(s) open to everyone</b>: "
+                     + e(", ".join(sorted(m['name'] for m in open_managed)[:8])))
+    data = sorted((m for m in open_services if m.get("service") in RISKY), key=lambda m: (m.get("service"), m["name"]))
+    if data:
+        items.append(f"<b>{len(data)} data service(s) open to the internet</b> (storage, databases, Key Vault, "
+                     "registries usually should not be): "
+                     + e(", ".join(f"{m['name']} ({m.get('service')})" for m in data[:10]))
+                     + (f" and {len(data) - 10} more" if len(data) > 10 else ""))
+    servers = sorted({f.target for f in reach} - {f.target for f in ai_reach})
+    if servers:
+        items.append(f"<b>{len(servers)} other server(s) reachable from the internet</b>: check each one is meant to be")
+    apps = [m for m in open_services if m.get("service") not in RISKY]
+    if apps:
+        items.append(f"{len(apps)} app(s) open to the internet (normal for public sites and APIs; check the ones that "
+                     "should be internal)")
+    if not items:
+        return "<h2>Fix these first</h2><p>Nothing open to the internet was found.</p>"
+    return "<h2>Fix these first</h2><ol>" + "".join(f"<li>{x}</li>" for x in items) + "</ol>"
+
+
 def render(topo, regions, warnings=(), sources=()):
     fs = fnd.build(topo, regions)
     reach = [f for f in fs if f.status != "blocked"]
     reached_entries = {f.entry for f in reach}
     unknown = [f for f in fs if f.status == "blocked" and f.unknown and f.entry not in reached_entries]
-    managed = list(getattr(topo, "managed", []))
+    managed = fnd.ai_managed(topo)
     open_managed = [m for m in managed if m.get("public") == "open"]
+    services = fnd.paas(topo)
+    open_services = [m for m in services if m.get("public") == "open"]
     ai_reach = [f for f in reach if f.ai]
     out = [f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
            f"<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">"
@@ -78,8 +110,11 @@ def render(topo, regions, warnings=(), sources=()):
                f"<div class='tile'><b class='reachable'>{len({f.target for f in reach})}</b>servers reachable from the internet</div>"
                f"<div class='tile'><b class='ai'>{len({f.target for f in ai_reach})}</b>of them are AI assets</div>"
                f"<div class='tile'><b class='reachable'>{len(open_managed)}</b>managed AI services open to everyone</div>"
+               f"<div class='tile'><b class='reachable'>{len(open_services)}</b>of {len(services)} cloud services (storage, "
+               f"apps, databases) open to everyone</div>"
                f"<div class='tile'><b>{len(unknown)}</b>addresses ending at a gate we cannot see inside</div></div>")
 
+    out.append(fix_first(reach, ai_reach, open_managed, open_services))
     out.append("<h2>Reachable from the internet</h2>")
     if not reach:
         out.append("<p class='mute'>Nothing. Every public address ends at a closed gate.</p>")
@@ -98,12 +133,18 @@ def render(topo, regions, warnings=(), sources=()):
         out.append("<details><summary>Every gate on the way, in order</summary><ol class='path'>"
                    + "".join(f"<li>{e(fnd.describe(p))}</li>" for p in f.path) + "</ol></details></div>")
 
-    if managed:
-        out.append("<h2>Managed AI services</h2>")
-        order = {"open": 0, "restricted": 1, "private": 2}
-        for m in sorted(managed, key=lambda m: (order.get(m.get("public"), 3), m.get("name"))):
+    order = {"open": 0, "unknown": 1, "restricted": 2, "private": 3}
+    for title, note, items in (("Managed AI services", "", managed),
+                               ("Cloud services: storage, apps, databases, Key Vault",
+                                "No server and no firewall path: each service's own network setting decides who can "
+                                "reach it. Open means anyone on the internet can try to connect (sign-in may still be "
+                                "needed); restricted means only the listed addresses.", services)):
+        if not items:
+            continue
+        out.append(f"<h2>{e(title)}</h2>" + (f"<p class='mute'>{e(note)}</p>" if note else ""))
+        for m in sorted(items, key=lambda m: (order.get(m.get("public"), 4), m.get("name"))):
             st = m.get("public")
-            out.append(f"<div class='f {'' if st == 'open' else 'restricted' if st == 'restricted' else 'private'}'>"
+            out.append(f"<div class='f {'' if st == 'open' else st if st in ('restricted', 'unknown') else 'private'}'>"
                        f"<span class='tag {e(st)}'>{e(str(st).upper())}</span><b>{e(m.get('name'))}</b> "
                        f"<span class='mute'>{e(m.get('service'))}</span><div>Reachable from: <b>{e(m.get('from'))}</b></div>"
                        + (f"<div class='mute'>{e('; '.join(m.get('reasons') or []))}</div>" if m.get("reasons") else "")
@@ -127,6 +168,11 @@ def render(topo, regions, warnings=(), sources=()):
     others = sorted({x.name for x in eg if not x.ai and x.word == "anywhere"})
     if others:
         out.append(f"<p class='mute'>{len(others)} other servers can reach any website: {e(', '.join(others[:20]))}</p>")
+    skipped = sorted({x.name for x in eg if x.word == "skipped"})
+    if skipped:
+        out.append(f"<p class='mute'><b>{len(skipped)} other servers: outbound not checked</b> (the check stopped after "
+                   f"{egress.LIMIT}s to keep the report quick; AI workloads were all checked). Run again with "
+                   f"--full-outbound to check every server.</p>")
 
     if unknown:
         out.append("<h2>Cannot be decided from the export</h2><p class='mute'>These paths pass through something ReachSight "

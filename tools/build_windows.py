@@ -93,6 +93,12 @@ def main():
            "--hidden-import", "reachsight.collect.gcp", "--hidden-import", "reachsight.export.aws",
            "--hidden-import", "reachsight.export.azure", "--hidden-import", "reachsight.export.gcp",
            "--exclude-module", "unittest", "--exclude-module", "pydoc", "--exclude-module", "doctest",
+           # never used (clouds are read by their own command-line tools, Ask talks to a model on this computer
+           # over plain http): leaving out the TLS/crypto libraries alone saves about 5 MB
+           *[x for m in ("ssl", "_ssl", "_hashlib", "sqlite3", "_sqlite3", "asyncio", "multiprocessing", "xmlrpc",
+                         "lib2to3", "pydoc_data", "distutils", "setuptools", "pkg_resources", "curses", "turtle",
+                         "tkinter.tix", "_decimal", "decimal", "lzma", "_lzma", "bz2", "_bz2")
+             for x in ("--exclude-module", m)],
            "--paths", ROOT, "--distpath", DIST, "--workpath", os.path.join(BUILD, "work"), "--specpath", BUILD]
     subprocess.run(cmd + [entry], check=True, cwd=ROOT)
     if plat == "windows":

@@ -101,6 +101,23 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
   <img class="shot" src="screenshots/outbound.png" alt="Outbound (AI) tab: AI servers that can reach anywhere on the internet, and how">
 </div></section>
 
+<section><div class="wrap two">
+  <img class="shot" src="screenshots/services.png" alt="Cloud services tab: an open storage account and web app, a SQL server with Allow Azure services on">
+  <div>
+    <h2>Storage, databases and apps too</h2>
+    <p class="lead">Storage accounts, web and function apps, SQL, Cosmos DB, PostgreSQL, MySQL, Key Vault, Service Bus, Event Hubs and container registries on Azure are marked open, restricted or private from their own network settings. Open data services come first, and a SQL server that lets in "any Azure resource" is called out.</p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Three ways to start</h2>
+  <div class="grid">
+    <div class="card"><div class="big">Connect</div><p>Read AWS, Azure or Google Cloud from the app, with the command-line login you already have. Read-only.</p></div>
+    <div class="card"><div class="big">Browser shell</div><p>No command line on your computer? Run the export in the cloud's own browser shell, download one zip, open it.</p></div>
+    <div class="card"><div class="big">Demo</div><p>A made-up company on all three clouds, with a note that explains what you are looking at.</p></div>
+  </div>
+</div></section>
+
 <section id="tested"><div class="wrap">
   <h2>Checked twice, by programs that share no code</h2>
   <p class="lead">The engine works on whole sets of traffic. A separate reference checker follows one packet at a time. A random-network generator pits them against each other.</p>
@@ -116,10 +133,10 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:14px;border-top:1px solid
   <h2>Get started</h2>
   <table>
     <tr><th>You have</th><th>Get</th></tr>
-    <tr><td>Windows</td><td><code>ReachSight-1.1.1-windows-x64.exe</code> from Releases. The app and the command line in one program; Python is not needed.</td></tr>
-    <tr><td>macOS (Apple silicon)</td><td><code>ReachSight-1.1.1-macos-arm64.zip</code>: unzip and open ReachSight.app. Not signed by Apple, so the first time right-click it and choose Open.</td></tr>
-    <tr><td>Linux (x64)</td><td><code>ReachSight-1.1.1-linux-x64.tar.gz</code>: unpack and run <code>./ReachSight</code>.</td></tr>
-    <tr><td>Windows, Linux or macOS with Python 3.10+</td><td><code>pipx install reachsight-1.1.1-py3-none-any.whl</code>, from Releases.</td></tr>
+    <tr><td>Windows</td><td><code>ReachSight-1.2.0-windows-x64.exe</code> from Releases. The app and the command line in one program; Python is not needed.</td></tr>
+    <tr><td>macOS (Apple silicon)</td><td><code>ReachSight-1.2.0-macos-arm64.zip</code>: unzip and open ReachSight.app. Not signed by Apple, so the first time right-click it and choose Open.</td></tr>
+    <tr><td>Linux (x64)</td><td><code>ReachSight-1.2.0-linux-x64.tar.gz</code>: unpack and run <code>./ReachSight</code>.</td></tr>
+    <tr><td>Windows, Linux or macOS with Python 3.10+</td><td><code>pipx install reachsight-1.2.0-py3-none-any.whl</code>, from Releases.</td></tr>
   </table>
   <pre>reachsight demo                                        # a built-in estate across AWS, Azure and Google Cloud
 reachsight export aws --out aws-export --region eu-west-1   # read-only, with your own login

@@ -26,7 +26,11 @@ def report_body(fmt, topo, regions, warnings, sources=()):
         from . import html
         return html.render(topo, regions, warnings, sources)
     if fmt in BINARY:
-        from . import office
+        try:
+            from . import office
+        except ImportError:   # the one-file copy leaves the Word/Excel/PDF writer out to stay small
+            raise SystemExit(f"this copy has no .{fmt} writer: put reachsight-azure-app.py (the second file) in the "
+                             "same folder and try again, or use --out report.html / .csv / .json") from None
         return office.WRITERS[fmt](topo, regions, warnings)
     from . import report
     return report.WRITERS[fmt](topo, regions, warnings)
@@ -71,6 +75,8 @@ def main(argv=None):
         sc.add_argument("--save-model", metavar="FILE", help="also write the translated model")
         sc.add_argument("--fail-on", choices=["reachable", "ai", "never"], default="never",
                         help="exit code 1 if anything reachable / any AI asset reachable (for pipelines)")
+        sc.add_argument("--full-outbound", action="store_true",
+                        help="check where every server can send data, with no time limit (AI workloads always are)")
     pr = sp.add_parser("prove", help="optional: TCP-connect to the open paths (your own addresses only)")
     pr.add_argument("paths", nargs="+", metavar="EXPORT")
     pr.add_argument("--i-own-these", action="store_true", help="required: you own or may test these addresses")
@@ -93,6 +99,9 @@ def main(argv=None):
     ex.add_argument("cloud", choices=["aws", "azure", "gcp"])
     ex.add_argument("rest", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
+    if getattr(a, "full_outbound", False):
+        from . import egress
+        egress.LIMIT = egress.EACH = None
 
     if a.cmd in (None, "gui"):
         if a.cmd is None and getattr(sys, "frozen", False) and sys.platform == "win32":
@@ -160,7 +169,7 @@ def main(argv=None):
     if a.fail_on != "never":
         fs = [f for f in findings.build(topo, regions) if f.status != "blocked"]
         if a.fail_on == "ai":
-            fs = [f for f in fs if f.ai] + [m for m in getattr(topo, "managed", []) if m.get("public") == "open"]
+            fs = [f for f in fs if f.ai] + [m for m in getattr(topo, "managed", []) if m.get("public") == "open" and m.get("ai", True)]
         return 1 if fs else 0
     return 0
 
@@ -205,14 +214,20 @@ def run_live(a):
               "and --report FILE for the report", file=sys.stderr)
         return 2
     report, keep = _take(rest, "--report"), _take(rest, "--keep")
+    full = ["--full-outbound"] if "--full-outbound" in rest else []
+    rest = [x for x in rest if x != "--full-outbound"]
     exporter = importlib.import_module(f".export.{a.cloud}", __package__)
     with tempfile.TemporaryDirectory(prefix="reachsight-") as tmp:
         folder = keep or tmp
         code = exporter.main(rest + ["--out", folder]) or 0
         if code:
             return code
-        args = ["scan", folder] + (["--out", report] if report else [])
-        return main(args)
+        args = ["scan", folder] + (["--out", report] if report else []) + full
+        import time
+        began = time.monotonic()
+        code = main(args)
+        print(f"working out the paths and writing the report took {time.monotonic() - began:.1f}s")
+        return code
 
 
 if __name__ == "__main__":

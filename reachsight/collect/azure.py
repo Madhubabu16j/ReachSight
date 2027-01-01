@@ -31,6 +31,10 @@ def low(x):
     return str(x or "").lower()
 
 
+def _few(names, n=3):
+    return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
+
+
 def short(arm_id):
     """'/subscriptions/../resourceGroups/rg/providers/../name' -> 'rg/name'."""
     parts = (arm_id or "").split("/")
@@ -180,9 +184,13 @@ class Azure:
             {"name": n, "properties": {"priority": p, "direction": d, "access": a, "sourceAddressPrefix": s,
                                        "destinationAddressPrefix": dst, "protocol": proto, "sourcePortRange": "*",
                                        "destinationPortRange": "*"}} for n, p, d, a, s, dst, proto in NSG_DEFAULTS]
-        out = []
+        out, names = [], set()
         for k, r in enumerate(rules + list(defaults)):
             rp = r.get("properties") or {}
+            rid = r.get("name")
+            if rid in names:   # a rule of its own may carry a default rule's name (a real NSG had 'DenyAllInBound')
+                rid = f"{rid} (Azure default)" if k >= len(rules) else f"{rid} #{k + 1}"
+            names.add(rid)
             if low(rp.get("direction")) != direction.lower():
                 continue
             proto = self.proto(rp.get("protocol"))
@@ -197,7 +205,7 @@ class Azure:
                 continue
             if not src or not dst:
                 continue  # an ASG with no members matches nothing
-            out.append({"id": r.get("name"), "priority": int(rp.get("priority", 65500)),
+            out.append({"id": rid, "priority": int(rp.get("priority", 65500)),
                         "action": "allow" if low(rp.get("access")) == "allow" else "deny", "proto": proto,
                         "src": src, "dst": dst,
                         "sport": self.ports(rp.get("sourcePortRange"), rp.get("sourcePortRanges")),
@@ -236,10 +244,15 @@ class Azure:
         self.route_tables()
         self.vms()
         self.managed_ai()
+        self.paas()
         return self.ir
 
     def networks(self):
         vnets = self.of("Microsoft.Network/virtualNetworks")
+        # Azure spells one resource group in different cases in different places (DEV-RG in an id, dev-rg in a
+        # peering's remote id). Lookups use the lower-cased id; the model uses the network's own id, as listed.
+        self.vnet_name = {low(v["id"]): short(v["id"]) for v in vnets}
+        outside = {}             # peered network that was not read -> the read networks that peer with it
         for v in vnets:
             p = v.get("properties") or {}
             self.vnet_prefixes[low(v["id"])] = [x for x in (p.get("addressSpace") or {}).get("addressPrefixes") or []
@@ -262,13 +275,25 @@ class Azure:
                 remote = low((pp.get("remoteVirtualNetwork") or {}).get("id"))
                 if low(pp.get("peeringState")) != "connected":
                     continue
+                if pp.get("useRemoteGateways"):     # the hub's gateway can add routes here, even when the hub is not read
+                    self.gateway_vnets.add(vid)
                 if remote not in self.vnet_prefixes:
-                    self.warn(f"peering {peer.get('name')} in {short(v['id'])} goes to a VNet outside the export "
-                              f"({short(remote)}); paths into it are not followed")
+                    outside.setdefault(remote, set()).add(short(v["id"]))
                     continue
                 self.peers.setdefault(vid, []).append(remote)
-                if pp.get("useRemoteGateways"):
-                    self.gateway_vnets.add(vid)
+        # one line per network that was not read, not one per peering: a hub is peered with every spoke
+        ranked = sorted(outside.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        for remote, mine in ranked[:3]:
+            sub = remote.split("/")[2] if remote.count("/") > 2 else "?"
+            self.warn(f"{len(mine)} network(s) connect to {short(remote)} in subscription {sub}, which was not read "
+                      f"({_few(sorted(mine))}); paths through it are not followed. Read that subscription too to "
+                      "follow them")
+        if len(ranked) > 3:
+            rest = ranked[3:]
+            subs = {r.split("/")[2] for r, _ in rest if r.count("/") > 2}
+            self.warn(f"{len(rest)} more connected networks in {len(subs)} other subscription(s) were not read "
+                      f"({_few([short(r) for r, _ in rest])}); paths through them are not followed (a hub is "
+                      "usually connected to every spoke, so this is expected when only some subscriptions are read)")
         # links: one per pair; accept from the sender's peering, forwarded from the receiver's peering
         flags = {}
         for v in vnets:
@@ -277,11 +302,12 @@ class Azure:
                 if low(pp.get("peeringState")) == "connected":
                     flags[(low(v["id"]), low((pp.get("remoteVirtualNetwork") or {}).get("id")))] = pp
         for (a, b), pa in sorted(flags.items()):
-            if a >= b or (b, a) not in flags:
+            if a >= b or (b, a) not in flags or a not in self.vnet_name or b not in self.vnet_name:
                 continue
             pb = flags[(b, a)]
+            na, nb = self.vnet_name[a], self.vnet_name[b]
             self.ir["links"].append({
-                "id": f"peer:{short(a)}~{short(b)}", "a": short(a), "b": short(b),
+                "id": f"peer:{na}~{nb}", "a": na, "b": nb,
                 "a_to_b": {"accept": bool(pa.get("allowVirtualNetworkAccess", True)),
                            "forwarded": bool(pb.get("allowForwardedTraffic", False))},
                 "b_to_a": {"accept": bool(pb.get("allowVirtualNetworkAccess", True)),
@@ -296,7 +322,7 @@ class Azure:
 
     def link_id(self, a, b):
         for l in self.ir["links"]:
-            if {l["a"], l["b"]} == {short(a), short(b)}:
+            if {low(l["a"]), low(l["b"])} == {low(short(a)), low(short(b))}:
                 return l["id"]
         return None
 
@@ -439,6 +465,7 @@ class Azure:
 
     # ---- appliances used as next hops ------------------------------------------------------------
     def collect_next_hops(self):
+        unseen = {}              # next-hop address in no read subnet -> route tables that use it
         for rt in self.of("Microsoft.Network/routeTables"):
             for r in (rt.get("properties") or {}).get("routes") or []:
                 rp = r.get("properties") or {}
@@ -455,8 +482,11 @@ class Azure:
                             self.next_hop_devices[ip] = did
                         break
                 else:
-                    self.warn(f"route {r.get('name')} in {short(rt['id'])} points to {ip}, which is in no exported "
-                              "subnet; treated as unknown")
+                    unseen.setdefault(ip, set()).add(short(rt["id"]))
+        for ip, tables in sorted(unseen.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            self.warn(f"{len(tables)} route table(s) send traffic to {ip} ({_few(sorted(tables))}), an appliance or "
+                      "firewall that was not read (usually the hub firewall, in another subscription); what it allows "
+                      "is unknown, so traffic sent there is shown as unknown")
 
     # ---- NICs and VMs --------------------------------------------------------------------------
     def nics(self):
@@ -675,6 +705,7 @@ class Azure:
 
     def route_tables(self):
         tables = {low(t["id"]): t for t in self.of("Microsoft.Network/routeTables")}
+        self.gateway_note = set()
         for s in self.ir["subnets"]:
             arm_sub = next(k for k, v in self.subnet_of.items() if v == s["id"])
             vnet = self.vnet_of_subnet[arm_sub]
@@ -711,15 +742,27 @@ class Azure:
                 if not any(n.overlaps(ipaddress.ip_network(x, strict=False)) and ipaddress.ip_network(x, strict=False).version == 4
                            for x in spaces):
                     routes.append({"id": f"system:{c}", "prefix": c, "priority": SYSTEM_PRIORITY, "next": "none"})
-            routes.append({"id": "system:default", "prefix": "0.0.0.0/0", "priority": SYSTEM_PRIORITY, "next": "internet"})
+            # A gateway (its own, or a hub's through useRemoteGateways) can push a learned 0.0.0.0/0 that sends internet
+            # traffic to the hub firewall or on-premises; no route table shows it. Unless this subnet's route table
+            # turns gateway routes off, or it is the firewall's own subnet (which Azure requires to reach the internet
+            # directly), where internet traffic goes is then unknown, not 'straight out'.
+            learned = (vnet in self.gateway_vnets and s.get("name") != "AzureFirewallSubnet"
+                       and not ((udr or {}).get("properties") or {}).get("disableBgpRoutePropagation"))
+            default = "gateway" if learned else "internet"
+            did = "system:default-may-be-replaced-by-the-gateway" if learned else "system:default"
+            routes.append({"id": did, "prefix": "0.0.0.0/0", "priority": SYSTEM_PRIORITY, "next": default})
             if any(":" in x for x in own):
-                routes.append({"id": "system:default-v6", "prefix": "::/0", "priority": SYSTEM_PRIORITY, "next": "internet"})
+                routes.append({"id": did + "-v6", "prefix": "::/0", "priority": SYSTEM_PRIORITY, "next": default})
             if vnet in self.gateway_vnets:
-                self.warn(f"{short(vnet)} has a VPN/ExpressRoute gateway; on-premises routes are not visible, so paths "
-                          "that depend on them are unknown")
+                self.gateway_note.add(vnet)
             tid = "rt@" + s["id"]
             self.ir["route_tables"].append({"id": tid, "name": (udr or {}).get("name", "system routes"), "routes": routes})
             s["route_table"] = tid
+        if self.gateway_note:
+            names = sorted(self.vnet_name.get(v, short(v)) for v in self.gateway_note)
+            self.warn(f"{len(names)} network(s) use a VPN/ExpressRoute gateway, their own or a hub's ({_few(names)}). "
+                      "Routes the gateway learns (often 'send all internet traffic to the hub firewall') are not in "
+                      "any route table, so where their internet traffic goes is shown as unknown")
 
     def next_hop(self, rp, name):
         t = low(rp.get("nextHopType"))
@@ -782,6 +825,104 @@ class Azure:
                 reasons.append("API keys enabled (disableLocalAuth is off)")
             out.append({"id": short(r.get("id")), "name": r.get("name") or short(r.get("id")), "service": label,
                         "public": state, "from": src, "endpoint": p.get("endpoint") or "", "reasons": reasons})
+
+
+    def paas(self):
+        """Platform services (storage, apps, databases, Key Vault, messaging, registries): no server and no firewall
+        path, so each one's own network setting decides who can reach it. Same three answers as managed AI:
+        open to the internet, restricted to listed addresses, or private only; plus unknown when a setting
+        could not be read. They join the managed list with ai False."""
+        out = self.ir.setdefault("managed", [])
+        wide = {"*", "any", "internet", "0.0.0.0/0", "0.0.0.0-255.255.255.255", "::/0"}
+        for t, label in PAAS.items():
+            for r in self.of(t):
+                p = r.get("properties") or {}
+                lt = low(t)
+                reasons, ips, default, pna = [], [], "allow", low(p.get("publicNetworkAccess") or "enabled")
+                net = r.get("_network")
+                endpoint, svc = "", label
+                if lt in ("microsoft.storage/storageaccounts", "microsoft.keyvault/vaults",
+                          "microsoft.containerregistry/registries"):
+                    acl = p.get("networkAcls") or p.get("networkRuleSet") or {}
+                    default = low(acl.get("defaultAction") or "allow")
+                    ips = [x.get("value") or x.get("ipAddressOrRange") for x in acl.get("ipRules") or [] if isinstance(x, dict)]
+                    if acl.get("virtualNetworkRules"):
+                        reasons.append(f"{len(acl['virtualNetworkRules'])} virtual network rule(s) also allowed")
+                    if lt.startswith("microsoft.storage") and p.get("allowBlobPublicAccess") is True:
+                        reasons.append("anonymous public read of blob containers is allowed (allowBlobPublicAccess)")
+                    endpoint = p.get("vaultUri") or p.get("loginServer") or ((p.get("primaryEndpoints") or {}).get("blob") or "")
+                elif lt == "microsoft.documentdb/databaseaccounts":
+                    ips = [x.get("ipAddressOrRange") for x in p.get("ipRules") or [] if isinstance(x, dict)]
+                    default = "deny" if ips or p.get("isVirtualNetworkFilterEnabled") else "allow"
+                    endpoint = p.get("documentEndpoint") or ""
+                elif lt == "microsoft.web/sites":
+                    pna = low(p.get("publicNetworkAccess") or "enabled")
+                    endpoint = p.get("defaultHostName") or ""
+                    if net is None:
+                        default = "unknown"
+                    else:
+                        cfg = net[0] if net else {}
+                        rules = [x for x in cfg.get("ipSecurityRestrictions") or [] if isinstance(x, dict)]
+                        allow = [x for x in rules if low(x.get("action") or "allow") == "allow"]
+                        ips = [x.get("ipAddress") or x.get("tag") or ("subnet " + short(x.get("vnetSubnetResourceId")))
+                               for x in allow if x.get("ipAddress") or x.get("tag") or x.get("vnetSubnetResourceId")]
+                        default = low(cfg.get("ipSecurityRestrictionsDefaultAction") or ("deny" if allow else "allow"))
+                    if "functionapp" in low(r.get("kind")):
+                        svc = "Function App"
+                elif lt in ("microsoft.sql/servers", "microsoft.dbforpostgresql/flexibleservers",
+                            "microsoft.dbformysql/flexibleservers"):
+                    nw = p.get("network") or {}
+                    if nw.get("delegatedSubnetResourceId"):
+                        pna = "disabled"
+                        reasons.append("inside a virtual network (VNet integration)")
+                    elif nw.get("publicNetworkAccess"):
+                        pna = low(nw["publicNetworkAccess"])
+                    endpoint = p.get("fullyQualifiedDomainName") or ""
+                    if net is None:
+                        default = "unknown"
+                    else:
+                        default = "deny"
+                        for fw in net:
+                            a, b = fw.get("startIpAddress"), fw.get("endIpAddress")
+                            if a == "0.0.0.0" and b == "0.0.0.0":
+                                reasons.append("'Allow Azure services' is on: any Azure resource, including other "
+                                               "customers', can connect")
+                                ips.append("any Azure resource")
+                            elif a and b:
+                                ips.append(a if a == b else f"{a}-{b}")
+                elif lt in ("microsoft.servicebus/namespaces", "microsoft.eventhub/namespaces"):
+                    endpoint = p.get("serviceBusEndpoint") or ""
+                    rs = (net or [{}])[0] if net is not None else None
+                    if rs is None:
+                        default = "unknown"
+                    else:
+                        default = low(rs.get("defaultAction") or "allow")
+                        ips = [x.get("ipMask") for x in rs.get("ipRules") or [] if isinstance(x, dict)]
+                        if rs.get("publicNetworkAccess"):
+                            pna = low(rs["publicNetworkAccess"])
+                ips = [x for x in ips if x]
+                if pna == "disabled":
+                    state, src = "private", "private endpoints only"
+                elif default == "unknown":
+                    state, src = "unknown", "its access rules could not be read"
+                elif default == "allow" or any(low(x) in wide for x in ips):
+                    state, src = "open", "anyone on the internet"
+                elif ips:
+                    state, src = "restricted", ", ".join(ips[:4]) + (f" (+{len(ips) - 4} more)" if len(ips) > 4 else "")
+                else:
+                    state, src = "private", "no public addresses allowed"
+                pes = len(p.get("privateEndpointConnections") or [])
+                if pes:
+                    reasons.append(f"{pes} private endpoint(s)")
+                out.append({"id": short(r.get("id")), "name": r.get("name") or short(r.get("id")), "service": svc,
+                            "public": state, "from": src, "endpoint": endpoint, "reasons": reasons, "ai": False})
+
+
+PAAS = {"Microsoft.Storage/storageAccounts": "Storage account", "Microsoft.Web/sites": "Web app",
+        "Microsoft.Sql/servers": "SQL server", "Microsoft.DocumentDB/databaseAccounts": "Cosmos DB",
+        "Microsoft.DBforPostgreSQL/flexibleServers": "PostgreSQL", "Microsoft.DBforMySQL/flexibleServers": "MySQL",
+        "Microsoft.KeyVault/vaults": "Key Vault", "Microsoft.ServiceBus/namespaces": "Service Bus",
+        "Microsoft.EventHub/namespaces": "Event Hubs", "Microsoft.ContainerRegistry/registries": "Container registry"}
 
 
 @guarded

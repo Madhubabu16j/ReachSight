@@ -36,7 +36,7 @@ def to_json(topo, regions, warnings=()):
                                    "look_open_but_blocked": sm.looks_open_blocked,
                                    "single_rule_tool_warnings": sm.naive_warnings, "managed_ai_open": sm.managed_open,
                                    "text": fnd.summary_text(sm)},
-                       "findings": fs, "managed_ai": getattr(topo, "managed", []),
+                       "findings": fs, "managed_ai": fnd.ai_managed(topo), "cloud_services": fnd.paas(topo),
                        "egress": egress_dicts(topo, regions), "warnings": list(warnings)},
                       indent=1, default=str)
 
@@ -75,8 +75,10 @@ def to_csv(topo, regions, warnings=()):
                     "/".join(f["protocols"]), f["sources"], f["ai_label"] or "", f["ai_strength"] or "",
                     "; ".join(f["ai_reasons"]), " > ".join(f["path"]), (f.get("fix") or {}).get("text", "")])
     for m in getattr(topo, "managed", []):
+        isai = m.get("ai", True)
         w.writerow([m.get("public"), m.get("endpoint"), m.get("name"), m.get("id"), m.get("service"), "443", "tcp",
-                    m.get("from"), ai.KINDS["managed"], "strong", "; ".join(m.get("reasons") or []), "", ""])
+                    m.get("from"), ai.KINDS["managed"] if isai else "", "strong" if isai else "",
+                    "; ".join(m.get("reasons") or []), "", ""])
     for x in egress_dicts(topo, regions):
         w.writerow(["outbound " + x["word"], x["ip"], x["name"], x["endpoint"], x["name"], "", "", x["text"],
                     x["ai_label"] or "", x["ai_strength"] or "", "; ".join(x["ai_reasons"]),
@@ -89,7 +91,8 @@ def to_sarif(topo, regions, warnings=()):
              {"id": "PL002", "name": "InternetRestricted", "shortDescription": {"text": "Reachable from some internet addresses"}},
              {"id": "PL003", "name": "AiInternetReachable", "shortDescription": {"text": "AI asset reachable from the internet"}},
              {"id": "PL004", "name": "ManagedAiPublic", "shortDescription": {"text": "Managed AI service open to the internet"}},
-             {"id": "PL005", "name": "AiCanReachAnyWebsite", "shortDescription": {"text": "AI workload can send data to any website"}}]
+             {"id": "PL005", "name": "AiCanReachAnyWebsite", "shortDescription": {"text": "AI workload can send data to any website"}},
+             {"id": "PL006", "name": "CloudServicePublic", "shortDescription": {"text": "Cloud service (storage, app, database) open to the internet"}}]
     results = []
     for f in as_dicts(topo, regions):
         if f["status"] == "blocked":
@@ -105,7 +108,7 @@ def to_sarif(topo, regions, warnings=()):
                         "properties": {"path": f["path"], "public_address": f["entry"]}})
     for m in getattr(topo, "managed", []):
         if m.get("public") == "open":
-            results.append({"ruleId": "PL004", "level": "error",
+            results.append({"ruleId": "PL004" if m.get("ai", True) else "PL006", "level": "error",
                             "message": {"text": f"{m['name']} ({m.get('service')}) accepts connections from anyone on the internet"},
                             "locations": [{"logicalLocations": [{"name": str(m.get("id")), "kind": "resource"}]}]})
     for x in egress_dicts(topo, regions):

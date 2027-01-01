@@ -14,7 +14,7 @@ through each firewall rule, route, peering link, load balancer and port forward,
 are really reachable, on which ports, from where. AI servers come first. It also shows where your AI
 workloads can send data, and the one rule to change to close each path.**
 
-<img src="docs/screenshots/app.png" alt="ReachSight app: 11 public addresses checked, 8 servers reachable, 5 of them AI assets, with the fix and every gate on the path listed in plain words" width="100%">
+<img src="docs/screenshots/app.png" alt="ReachSight app on the demo: 11 public addresses, 8 servers open to the internet, 5 of them AI, with every gate on the path drawn as boxes" width="100%">
 
 ## Contents
 
@@ -91,7 +91,7 @@ together.
 | Cloud | What is modelled |
 |---|---|
 | **AWS** | VPCs, subnets, route tables, internet and NAT gateways, network ACLs (stateless, replies checked), security groups (including references to other groups), Elastic IPs, IPv6, VPC peering, Transit Gateway route tables, Application and Network Load Balancers with client-IP preservation |
-| **Azure** | Virtual networks, subnets, NSGs (service tags, application security groups), route tables and system routes, peering (including "forwarded traffic"), Azure Firewall (policies with parents, DNAT, network rules, classic rules), load balancers, Application Gateway, public IPs (Standard SKU closed by default), Azure OpenAI / AI Services, AI Search and Machine Learning workspaces |
+| **Azure** | Virtual networks, subnets, NSGs (service tags, application security groups), route tables and system routes, peering (including "forwarded traffic"), Azure Firewall (policies with parents, DNAT, network rules, classic rules), load balancers, Application Gateway, public IPs (Standard SKU closed by default), Azure OpenAI / AI Services, AI Search and Machine Learning workspaces; storage, web and function apps, SQL, Cosmos DB, PostgreSQL, MySQL, Key Vault, Service Bus, Event Hubs and container registries (their own network settings) |
 | **Google Cloud** | VPC networks, subnets, firewall rules (tags, service accounts, deny wins a tie), hierarchical and network firewall policies (`goto_next`), routes that apply to tagged instances, peering, external IPv4 and IPv6, passthrough and proxy load balancers (Google front ends), Cloud NAT, Vertex AI endpoints |
 | **Terraform** | `terraform show -json` of a plan or of the state, for `aws`, `azurerm` and `google` resources, including modules. Addresses that are only known after apply get clearly marked placeholders, so you can check a change **before** it is deployed |
 
@@ -118,11 +118,18 @@ Vertex AI endpoints are marked **open**, **restricted** (with the allowed addres
 private endpoints and API-key sign-in noted. Amazon Bedrock has no network setting of its own (access is
 decided by IAM), so it is not listed.
 
+### Cloud services
+<img src="docs/screenshots/services.png" alt="Cloud services tab: an open storage account and web app, a SQL server with Allow Azure services on, a restricted storage account" width="100%">
+
+Storage, apps, databases, Key Vault, messaging and registries have no server and no firewall path: each
+one's own network setting decides who can reach it. Data services that are open come first; SQL servers
+with "Allow Azure services" on are called out.
+
 ### Outbound (AI)
 <img src="docs/screenshots/outbound.png" alt="Outbound (AI) tab: AI servers that can reach anywhere on the internet, and through which NAT gateway or public address" width="100%">
 
 ### What it can and cannot tell you
-<img src="docs/screenshots/limits.png" alt="Limits tab: what ReachSight can tell you, what it cannot, and what it sends (nothing)" width="100%">
+<img src="docs/screenshots/limits.png" alt="What it can't see tab: what ReachSight can tell you, what it cannot, and what it sends (nothing)" width="100%">
 
 The limits are part of the app, not hidden in a footnote.
 
@@ -130,10 +137,10 @@ The limits are part of the app, not hidden in a footnote.
 
 | You have | Get |
 |---|---|
-| **Windows** | `ReachSight-1.1.1-windows-x64.exe` from [Releases](../../releases): the app and the command line in one program. Python is not needed |
-| **macOS** (Apple silicon) | `ReachSight-1.1.1-macos-arm64.zip`: unzip and open `ReachSight.app`. It is not signed by Apple, so the first time right-click it and choose **Open**. Python is not needed |
-| **Linux** (x64) | `ReachSight-1.1.1-linux-x64.tar.gz`: unpack and run `./ReachSight`. Python is not needed |
-| **Windows, Linux or macOS with Python 3.10+** | `reachsight-1.1.1-py3-none-any.whl` from [Releases](../../releases), then `pipx install reachsight-1.1.1-py3-none-any.whl` (or `pip install`). This adds the `reachsight` command and the `reachsight-app` window |
+| **Windows** | `ReachSight-1.2.0-windows-x64.exe` from [Releases](../../releases): the app and the command line in one program. Python is not needed |
+| **macOS** (Apple silicon) | `ReachSight-1.2.0-macos-arm64.zip`: unzip and open `ReachSight.app`. It is not signed by Apple, so the first time right-click it and choose **Open**. Python is not needed |
+| **Linux** (x64) | `ReachSight-1.2.0-linux-x64.tar.gz`: unpack and run `./ReachSight`. Python is not needed |
+| **Windows, Linux or macOS with Python 3.10+** | `reachsight-1.2.0-py3-none-any.whl` from [Releases](../../releases), then `pipx install reachsight-1.2.0-py3-none-any.whl` (or `pip install`). This adds the `reachsight` command and the `reachsight-app` window |
 
 Check a download against `SHA256SUMS.txt`: `certutil -hashfile FILE SHA256` on Windows,
 `sha256sum -c SHA256SUMS.txt` on Linux and macOS.
@@ -159,7 +166,20 @@ read together.
 
 ## Getting the exports
 
-You export with **your own login** and the cloud's own command-line tool; ReachSight only reads the files.
+Three ways, all read-only, all with **your own login**:
+
+1. **Connect…** in the app reads AWS, Azure or Google Cloud with the command-line login you already have
+   (`az login`, `aws configure` or `aws sso login`, `gcloud auth login`).
+2. **No command line on your computer?** Use the cloud's browser shell (Azure Cloud Shell, AWS CloudShell,
+   Google Cloud Shell). It is already signed in and has Python. Upload the wheel from Releases, then:
+   ```
+   pip install --user reachsight-*.whl
+   python3 -m reachsight export azure --out mydata     # or: export aws --region R / export gcp --project P
+   zip -r mydata.zip mydata
+   ```
+   Download `mydata.zip` and open it with **Open… > A file…** (or `reachsight scan mydata.zip`).
+3. **The command line**, below.
+
 The exporters only list and describe. They never change anything.
 
 | Cloud | Command | Permission needed |
@@ -240,12 +260,14 @@ and a reference checker that follows one packet at a time ([how](docs/TESTING.md
 - **12 of 12 deliberately planted bugs caught** by the same test, so it is known to find mistakes.
 - Realistic AWS, Azure and Google Cloud test estates with known answers.
 - About 4,500 damaged export files: 0 crashes.
-- 92 automated tests on Windows, Linux and macOS on every change, including the proof behind each fix:
+- 125 automated tests on Windows, Linux and macOS on every change, including the proof behind each fix:
   for every open path in the demo and in 150 random networks, removing the named rule really closes it.
 
 ## Limitations
 
 - **It reads configuration.** It does not know whether a program is listening on an open port (use Prove).
+- **Cloud services are judged by their own network setting only.** OPEN means anyone can try to connect; a
+  sign-in or key may still be needed. Private endpoints are noted, not followed.
 - **It does not check identity.** Who can sign in, keys and passwords are out of scope.
 - **Outside the export, nothing is known:** on-premises firewalls, CDN and DNS rules, other accounts.
 - **Marked UNKNOWN, never safe:** third-party firewalls and appliances, VPN gateways, AWS Network Firewall,

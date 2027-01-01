@@ -393,6 +393,83 @@
      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/ai/providers/Microsoft.Network/loadBalancers/lb-ollama/frontendIPConfigurations/fe"
     }
    }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/apps/providers/Microsoft.Storage/storageAccounts/stdemodata",
+   "name": "stdemodata",
+   "type": "Microsoft.Storage/storageAccounts",
+   "location": "westeurope",
+   "properties": {
+    "networkAcls": {
+     "defaultAction": "Allow"
+    },
+    "primaryEndpoints": {
+     "blob": "https://stdemodata.blob.core.windows.net/"
+    }
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/apps/providers/Microsoft.Storage/storageAccounts/stdemologs",
+   "name": "stdemologs",
+   "type": "Microsoft.Storage/storageAccounts",
+   "location": "westeurope",
+   "properties": {
+    "networkAcls": {
+     "defaultAction": "Deny",
+     "ipRules": [
+      {
+       "value": "203.0.113.10"
+      }
+     ]
+    },
+    "primaryEndpoints": {
+     "blob": "https://stdemologs.blob.core.windows.net/"
+    }
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/apps/providers/Microsoft.Sql/servers/sql-demo-orders",
+   "name": "sql-demo-orders",
+   "type": "Microsoft.Sql/servers",
+   "location": "westeurope",
+   "properties": {
+    "fullyQualifiedDomainName": "sql-demo-orders.database.windows.net"
+   },
+   "_network": [
+    {
+     "startIpAddress": "0.0.0.0",
+     "endIpAddress": "0.0.0.0"
+    },
+    {
+     "startIpAddress": "203.0.113.10",
+     "endIpAddress": "203.0.113.10"
+    }
+   ]
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/apps/providers/Microsoft.KeyVault/vaults/kv-demo-app",
+   "name": "kv-demo-app",
+   "type": "Microsoft.KeyVault/vaults",
+   "location": "westeurope",
+   "properties": {
+    "publicNetworkAccess": "Disabled",
+    "vaultUri": "https://kv-demo-app.vault.azure.net/"
+   }
+  },
+  {
+   "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/apps/providers/Microsoft.Web/sites/app-demo-shop",
+   "name": "app-demo-shop",
+   "type": "Microsoft.Web/sites",
+   "location": "westeurope",
+   "properties": {
+    "defaultHostName": "app-demo-shop.azurewebsites.net"
+   },
+   "kind": "app",
+   "_network": [
+    {
+     "ipSecurityRestrictions": []
+    }
+   ]
   }
  ]
 }

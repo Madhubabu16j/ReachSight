@@ -64,7 +64,7 @@ def lookup(routes, intervals):
         for r in tier:
             groups.setdefault((r.lo, r.hi), []).append(r)
         for (lo, hi), rs in groups.items():
-            part = bx.subtract(rem, bx.subtract(rem, [(lo, hi)]))
+            part = bx.clip(rem, lo, hi)
             if part:
                 out.append((part, rs))
             cut.append((lo, hi))
